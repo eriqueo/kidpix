@@ -110,6 +110,12 @@ window.init_kiddo_paint = function init_kiddo_paint() {
     init_statusbar();
     init_canvas_fit();
     init_frame_toggle();
+    // File > Open / Import (drag-drop + paste + file picker). Dynamic import
+    // keeps this file from needing to be a static module — its caller
+    // (src/kidpix-main.js) is outside this card's blast radius.
+    import("./file-import.js")
+      .then((m) => m.init_file_import())
+      .catch((e) => console.warn("file-import init failed", e));
   }
 };
 
