@@ -1261,3 +1261,43 @@ kbd {
   font-style: italic;
   margin-top: 12px !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Small Kids Mode (KiddoPaint.KidsMode)
+
+   When the <body> has the .kids-mode class, hide:
+     - the titlebar / statusbar chrome (frame controls a four-year-old could
+       wander into),
+     - the tool-options submenu strip (#subtoolbars),
+     - palette navigation, github links, and the frame toggle.
+   Keep visible: the canvas, the color selector, and Save / Undo / Redo on the
+   main toolbar so the current tool stays usable. All other main toolbar tool
+   buttons are hidden so an accidental tap can't switch tools.
+
+   See js/util/kids-mode.js for the JS side.
+   --------------------------------------------------------------------------- */
+body.kids-mode #titlebar,
+body.kids-mode #statusbar,
+body.kids-mode #subtoolbars,
+body.kids-mode #palette-nav,
+body.kids-mode #palette-name,
+body.kids-mode #colorbar .colornav,
+body.kids-mode #frame-toggle {
+  display: none !important;
+}
+
+/* Hide every main-toolbar tool button except the always-allowed survivors. */
+body.kids-mode #mainbar > button.tool {
+  display: none !important;
+}
+body.kids-mode #mainbar > button#save,
+body.kids-mode #mainbar > button#undo,
+body.kids-mode #mainbar > button#redo {
+  display: inline-block !important;
+}
+
+/* Re-flow #container so the canvas takes the full viewport height now that
+   the titlebar and statusbar are gone. */
+body.kids-mode #container {
+  height: 100vh;
+}

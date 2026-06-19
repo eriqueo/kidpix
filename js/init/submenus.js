@@ -1,3 +1,8 @@
+// Side-effect import: registers KiddoPaint.KidsMode and wires the body class
+// toggle / settings override before any submenu wiring runs. See
+// js/util/kids-mode.js. This is the only place Small Kids Mode is wired in.
+import "../util/kids-mode.js";
+
 KiddoPaint.Submenu = {};
 
 /**
