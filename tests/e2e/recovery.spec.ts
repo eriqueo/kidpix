@@ -134,6 +134,16 @@ test("the microphone saves its recording when the time limit expires", async ({ 
   await expect(page.locator("#statusbar-text")).toContainText("Sound recorded.");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kiddopaint_meta") || "{}"));
   expect(saved.sound?.drawingId).toBeTruthy();
+
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = async function () {
+      if (this.src.startsWith("blob:")) {
+        document.body.dataset.playedSound = await (await fetch(this.src)).text();
+      }
+    };
+  });
+  await page.locator("#play-sound").click();
+  await expect(page.locator("body")).toHaveAttribute("data-played-sound", "recorded audio");
 });
 
 test("cancelling a Pencil touch commits the stroke", async ({ page }) => {

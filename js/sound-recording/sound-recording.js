@@ -78,15 +78,25 @@
     });
   }
 
-  function putSound(id, blob, mime) {
+  function writeSound(id, data, mime) {
     return openDb().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put({ id: id, blob: blob, mime: mime, savedAt: Date.now() });
+        tx.objectStore(STORE).put({ id: id, blob: data, mime: mime, savedAt: Date.now() });
         tx.oncomplete = function () { db.close(); resolve(); };
         tx.onabort = function () { db.close(); reject(tx.error); };
       });
     });
+  }
+
+  async function putSound(id, blob, mime) {
+    try {
+      await writeSound(id, blob, mime);
+    } catch (error) {
+      // Some WebKit builds fail when IndexedDB prepares a Blob for storage.
+      if (error?.name !== "UnknownError") throw error;
+      await writeSound(id, await blob.arrayBuffer(), mime);
+    }
   }
 
   function getSound(id) {
@@ -94,7 +104,14 @@
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE, "readonly");
         var req = tx.objectStore(STORE).get(id);
-        req.onsuccess = function () { db.close(); resolve(req.result || null); };
+        req.onsuccess = function () {
+          db.close();
+          var sound = req.result;
+          if (sound?.blob instanceof ArrayBuffer) {
+            sound.blob = new Blob([sound.blob], { type: sound.mime });
+          }
+          resolve(sound || null);
+        };
         req.onerror = function () { db.close(); reject(req.error); };
       });
     });
