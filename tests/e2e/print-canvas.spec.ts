@@ -3,7 +3,7 @@ import { initializeKidPix } from "./shared/tool-helpers";
 
 test.use({ viewport: { width: 820, height: 1180 } });
 
-test("print media contains only the committed canvas on one page", async ({ page }) => {
+test("print media contains only the committed canvas on one page", async ({ page, browserName }) => {
   await initializeKidPix(page);
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>("#kiddopaint")!;
@@ -51,6 +51,8 @@ test("print media contains only the committed canvas on one page", async ({ page
   expect((rect.left + rect.right) / 2).toBeCloseTo(viewport.width / 2, 1);
   expect((rect.top + rect.bottom) / 2).toBeCloseTo(viewport.height / 2, 1);
 
+  // Playwright can generate a PDF only in Chromium. All engines check the layout above.
+  if (browserName !== "chromium") return;
   const pdf = await page.pdf({ printBackground: true });
   const pageObjects = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
   expect(pageObjects).toHaveLength(1);
