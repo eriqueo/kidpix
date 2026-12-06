@@ -126,12 +126,15 @@
           function (id) {
             // Tie the in-progress page to this saved entry so a second Save
             // overwrites it instead of piling up duplicates.
-            if (KiddoPaint.ColorMe.currentPage) {
-              KiddoPaint.ColorMe.currentPage.savedId = id;
-            }
+            if (current) current.savedId = id;
             if (KiddoPaint.Sounds && KiddoPaint.Sounds.stamp) {
               KiddoPaint.Sounds.stamp();
             }
+          },
+          function (error) {
+            console.warn("ColorMe save failed:", error);
+            var status = document.getElementById("statusbar-text");
+            if (status) status.textContent = "Could not save the coloring page.";
           },
         );
       },

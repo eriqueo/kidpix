@@ -3,7 +3,7 @@ const REGISTRATION_ERROR_CODE = "PWA_REGISTRATION_FAILED";
 
 type ServiceWorkerPort = Pick<
   ServiceWorkerContainer,
-  "controller" | "addEventListener" | "register"
+  "controller" | "addEventListener" | "getRegistration" | "register"
 >;
 
 interface UpdateFlowPorts {
@@ -11,7 +11,7 @@ interface UpdateFlowPorts {
   button: HTMLButtonElement;
   workerUrl: string;
   scope: string;
-  flushDrawing: () => void;
+  flushDrawing: () => boolean;
   reload: () => void;
 }
 
@@ -27,31 +27,34 @@ export function wirePwaUpdateFlow({
   flushDrawing,
   reload,
 }: UpdateFlowPorts): () => Promise<ServiceWorkerRegistration> {
-  const controlledAtStart = serviceWorker.controller !== null;
-
-  serviceWorker.addEventListener(
-    "controllerchange",
-    () => {
-      // clientsClaim() also produces controllerchange on a first install. That
-      // is not an update and must not ask the child to reload.
-      if (controlledAtStart) button.hidden = false;
-    },
-    { once: true },
-  );
+  let installed = serviceWorker.controller !== null;
+  serviceWorker.addEventListener("controllerchange", () => {
+    if (!serviceWorker.controller) return;
+    if (installed) button.hidden = false;
+    installed = true;
+  });
 
   button.addEventListener("click", () => {
     button.disabled = true;
-    flushDrawing();
+    if (!flushDrawing()) {
+      button.textContent = "Save failed — export PNG or retry";
+      button.disabled = false;
+      return;
+    }
     reload();
   });
 
-  return () =>
-    serviceWorker.register(workerUrl, {
+  return async () => {
+    // A hard-reloaded page can start uncontrolled with a worker already active.
+    const existing = await serviceWorker.getRegistration(scope).catch(() => undefined);
+    if (existing?.active) installed = true;
+    return serviceWorker.register(workerUrl, {
       scope,
       // Always revalidate the worker and its imports. Revisioned application
       // assets remain governed by Workbox's precache.
       updateViaCache: "none",
     });
+  };
 }
 
 function initializePwaRegistration(): void {

@@ -8,7 +8,7 @@
     "dev": "vite dev",
     "build": "vite build --outDir dist && vite build --outDir dist-gh --mode gh-pages && node scripts/check-pwa-build.mjs",
     "preview-release": "python3 -m http.server 8080 --directory dist",
-    "preview-github-pages": "echo \"WARNING: SERVING APP AT http://localhost:8080/kidpix/ , NOTE THE /kidpix/ !! \" && python3 -m http.server 8080 --directory dist-gh",
+    "preview-github-pages": "vite preview --mode gh-pages --outDir dist-gh --port 8080 --strictPort",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.sw.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "npm run check:generated && bash scripts/hidden-pictures/sync-array.sh --check && node scripts/check-project-docs.mjs && vitest run",
     "check:generated": "node scripts/colorme/check-generated.mjs && node scripts/stamps/sync-names.mjs --check",

@@ -108,8 +108,8 @@ export function createIndexedDbStore(
         new Promise<T>((resolve, reject) => {
           const t = db.transaction(STORE_PAGES, mode);
           const out = body(t.objectStore(STORE_PAGES));
-          out.onsuccess = () => resolve(out.result);
-          out.onerror = () => reject(out.error);
+          t.oncomplete = () => resolve(out.result);
+          t.onabort = () => reject(t.error ?? new Error("ColorMe storage transaction aborted"));
         }),
     );
   }

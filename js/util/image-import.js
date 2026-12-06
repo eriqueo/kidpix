@@ -3,7 +3,6 @@
 // Public surface (single function = one user intent):
 //   KiddoPaint.ImageImport.decodeFile(file)      -> Promise<HTMLImageElement>
 //   KiddoPaint.ImageImport.openFile(file)        -> Promise<void>
-//   KiddoPaint.ImageImport.triggerFilePicker()   -> opens the hidden <input>
 //
 // Behavior:
 //   - decode via a same-origin object URL, with FileReader as a compatibility fallback
@@ -175,14 +174,4 @@
     return canvas;
   };
 
-  ns.triggerFilePicker = function () {
-    var input = document.getElementById("open-picture-input");
-    if (!input) {
-      console.warn("ImageImport: hidden <input> not found");
-      return;
-    }
-    // Reset value so picking the same file twice re-fires change.
-    input.value = "";
-    input.click();
-  };
 })(typeof window !== "undefined" ? window : globalThis);

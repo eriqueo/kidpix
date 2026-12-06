@@ -67,7 +67,7 @@ declare const KiddoPaint: {
     canvas: HTMLCanvasElement;
     context: CanvasRenderingContext2D;
     layers?: KiddoPaint.CanvasLayers;
-    flushPersist: () => void;
+    flushPersist: () => boolean;
   };
   Colors: Record<string, unknown>;
   Cache: Record<string, unknown>;

@@ -23,6 +23,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
   // uploads. Snapshots are intentionally NOT persisted across reloads; the single
   // "current drawing" already survives via Display's localStorage save.
   var working = new Map();
+  var pageRequest = 0;
 
   // Capture whatever is on main right now as the snapshot for `page`.
   function snapshotPage(page) {
@@ -41,6 +42,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
   // KiddoPaint.ImageImport._placeOnMain so ColorMe pages behave like an opened
   // picture.
   this.loadPage = function (pageMeta, onLoaded) {
+    var request = ++pageRequest;
     var display = KiddoPaint.Display;
     var cw = display.main_canvas.width;
     var ch = display.main_canvas.height;
@@ -68,6 +70,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     // First visit: composite the original page art.
     var img = new Image();
     img.onload = function () {
+      if (request !== pageRequest) return;
       // Fit-letterbox onto an opaque white page.
       var scale = Math.min(cw / img.width, ch / img.height);
       var dw = Math.round(img.width * scale);

@@ -65,6 +65,9 @@ KiddoPaint.WackyTV.pasteImageDataToMain = function pasteImageDataToMain(
     display.saveUndo();
   }
   display.main_context.drawImage(src, dx, dy);
+  if (typeof display.saveToLocalStorage === "function") {
+    display.saveToLocalStorage();
+  }
 
   return { dx: dx, dy: dy, dw: dw, dh: dh };
 };

@@ -77,6 +77,7 @@ KiddoPaint.Tools.Toolbox.Stamp = function () {
   };
 
   this.mouseup = function (ev) {
+    if (!tool.isDown) return;
     tool.isDown = false;
     tool.seed += 1;
     KiddoPaint.Display.saveMain();

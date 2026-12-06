@@ -131,10 +131,3 @@ export const WACKY_BRUSH_SUBTOOLS: WackyBrushSubtool[] = [
 export function getToolDefinition(toolId: string): ToolDefinition | undefined {
   return TOOL_DEFINITIONS.find((tool) => tool.id === toolId);
 }
-
-/**
- * Get all tool IDs
- */
-export function getAllToolIds(): string[] {
-  return TOOL_DEFINITIONS.map((tool) => tool.id);
-}

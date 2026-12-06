@@ -32,7 +32,6 @@ KiddoPaint.Tools.Toolbox.WholeCanvasEffect = function () {
   this.effect = JumbleFx.PANCAKE;
 
   this.mousedown = function (ev) {
-    tool.isDown = true;
     tool.initialClick = ev;
     tool.mainImageData = KiddoPaint.Display.main_context.getImageData(
       0,
@@ -42,6 +41,7 @@ KiddoPaint.Tools.Toolbox.WholeCanvasEffect = function () {
     );
     tool.textureGfx = tool.gfx.texture(KiddoPaint.Display.main_canvas);
     KiddoPaint.Display.saveUndo();
+    tool.isDown = true;
     KiddoPaint.Display.clearMain(); // this causes the bug where if the mouse move off screen, the mouseout even clears tmp context and everything is lost; but we need the main clear incase there's alpha it gets double rendered on preview...
     tool.mousemove(ev);
   };

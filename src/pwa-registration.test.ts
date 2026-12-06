@@ -1,20 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { wirePwaUpdateFlow } from "./pwa-registration";
 
-function fixture(controlledAtStart: boolean) {
-  const listeners = new Map<string, EventListener>();
+function fixture(controlledAtStart: boolean, activeRegistration = false) {
   const registration = {} as ServiceWorkerRegistration;
   const register = vi.fn(async () => registration);
-  const serviceWorker = {
+  const serviceWorker = Object.assign(new EventTarget(), {
     controller: controlledAtStart ? ({} as ServiceWorker) : null,
-    addEventListener: vi.fn((name: string, listener: EventListener) => {
-      listeners.set(name, listener);
-    }),
+    getRegistration: async () => activeRegistration
+      ? { active: {} as ServiceWorker } as ServiceWorkerRegistration
+      : undefined,
     register,
-  } as unknown as Pick<ServiceWorkerContainer, "controller" | "addEventListener" | "register">;
+  });
+  function claim() {
+    serviceWorker.controller = {} as ServiceWorker;
+    serviceWorker.dispatchEvent(new Event("controllerchange"));
+  }
   const button = document.createElement("button");
   button.hidden = true;
-  const flushDrawing = vi.fn();
+  const flushDrawing = vi.fn(() => true);
   const reload = vi.fn();
   const runRegistration = wirePwaUpdateFlow({
     serviceWorker,
@@ -25,14 +28,21 @@ function fixture(controlledAtStart: boolean) {
     reload,
   });
 
-  return { button, flushDrawing, listeners, register, reload, runRegistration };
+  return { button, flushDrawing, claim, register, reload, runRegistration };
 }
 
 describe("PWA update flow", () => {
-  it("shows a save-first reload action when a controlled page gets a replacement", () => {
-    const { button, flushDrawing, listeners, reload } = fixture(true);
+  it("announces an update on an uncontrolled page with an active registration", async () => {
+    const { button, claim, runRegistration } = fixture(false, true);
+    await runRegistration();
+    claim();
+    expect(button.hidden).toBe(false);
+  });
 
-    listeners.get("controllerchange")?.(new Event("controllerchange"));
+  it("shows a save-first reload action when a controlled page gets a replacement", () => {
+    const { button, flushDrawing, claim, reload } = fixture(true);
+
+    claim();
     expect(button.hidden).toBe(false);
 
     button.click();
@@ -42,12 +52,23 @@ describe("PWA update flow", () => {
     expect(flushDrawing.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0]);
   });
 
-  it("does not announce the controller claimed during a first install", () => {
-    const { button, listeners } = fixture(false);
-
-    listeners.get("controllerchange")?.(new Event("controllerchange"));
-
+  it("announces a later update after the first claim", () => {
+    const { button, claim } = fixture(false);
+    claim();
     expect(button.hidden).toBe(true);
+    claim();
+    expect(button.hidden).toBe(false);
+  });
+
+  it("keeps the drawing open when it cannot save and permits retry", () => {
+    const { button, flushDrawing, claim, reload } = fixture(true);
+    flushDrawing.mockReturnValueOnce(false);
+    claim();
+    button.click();
+    expect(reload).not.toHaveBeenCalled();
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("registers the base-scoped worker without HTTP-cache reuse", async () => {

@@ -16,10 +16,12 @@ KiddoPaint.Display.MAX_UNDO = 20;
 // strokes into a single trailing write, and flush on tab close/background (see init) so
 // nothing is lost.
 KiddoPaint.Display._persistTimer = null;
+KiddoPaint.Display._persistDirty = false;
+KiddoPaint.Display.restoringDrawing = false;
 KiddoPaint.Display._persistDelayMs = 500;
 
 KiddoPaint.Display._writeCurrentDrawing = function () {
-  if (typeof Storage == "undefined") return;
+  if (typeof Storage == "undefined") return false;
   try {
     localStorage.setItem(
       "kiddopaint",
@@ -34,8 +36,10 @@ KiddoPaint.Display._writeCurrentDrawing = function () {
       );
     } catch (e2) {
       console.log(e2);
+      return false;
     }
   }
+  return true;
 };
 
 // Force any pending debounced save to happen now (used on pagehide/visibilitychange).
@@ -44,7 +48,12 @@ KiddoPaint.Display.flushPersist = function () {
     clearTimeout(KiddoPaint.Display._persistTimer);
     KiddoPaint.Display._persistTimer = null;
   }
-  KiddoPaint.Display._writeCurrentDrawing();
+  if (!KiddoPaint.Display._persistDirty) return true;
+  // Whole-canvas effects clear main temporarily while their preview is on tmp.
+  if (KiddoPaint.Tools.WholeCanvasEffect?.isDown) return false;
+  if (!KiddoPaint.Display._writeCurrentDrawing()) return false;
+  KiddoPaint.Display._persistDirty = false;
+  return true;
 };
 
 KiddoPaint.Display.clearAll = function () {
@@ -53,7 +62,8 @@ KiddoPaint.Display.clearAll = function () {
   KiddoPaint.Display.clearPreview();
   KiddoPaint.Display.clearTmp();
   KiddoPaint.Display.clearMain();
-  KiddoPaint.Display.clearLocalStorage();
+  KiddoPaint.Display.saveToLocalStorage();
+  KiddoPaint.Display.flushPersist();
 };
 
 KiddoPaint.Display.clearMain = function () {
@@ -154,10 +164,6 @@ KiddoPaint.Display.resumeUndo = function () {
   KiddoPaint.Display.undoOn = true;
 };
 
-KiddoPaint.Display.toggleUndo = function () {
-  KiddoPaint.Display.undoOn = !KiddoPaint.Display.undoOn;
-};
-
 KiddoPaint.Display.saveUndo = function () {
   if (KiddoPaint.Display.undoOn) {
     KiddoPaint.Display.undoData.push(
@@ -221,45 +227,39 @@ KiddoPaint.Display.redo = function () {
   }
 };
 
-KiddoPaint.Display.clearLocalStorage = function () {
-  if (typeof Storage != "undefined") {
-    localStorage.removeItem("kiddopaint");
-    localStorage.removeItem("kiddopaint_undo");
-    localStorage.removeItem("kiddopaint_redo");
-  }
-};
-
 // Schedule a debounced write of the current drawing. Callers fire this on every stroke;
 // rapid calls collapse into one trailing localStorage write (see _persistDelayMs).
 KiddoPaint.Display.saveToLocalStorage = function () {
-  if (typeof Storage == "undefined") return;
+  // Explicit replacements (such as Open or Clear) win over the startup image.
+  KiddoPaint.Display.restoringDrawing = false;
+  KiddoPaint.Display._persistDirty = true;
   if (KiddoPaint.Display._persistTimer !== null) {
     clearTimeout(KiddoPaint.Display._persistTimer);
   }
-  KiddoPaint.Display._persistTimer = setTimeout(function () {
-    KiddoPaint.Display._persistTimer = null;
-    KiddoPaint.Display._writeCurrentDrawing();
-  }, KiddoPaint.Display._persistDelayMs);
+  KiddoPaint.Display._persistTimer = setTimeout(
+    KiddoPaint.Display.flushPersist,
+    KiddoPaint.Display._persistDelayMs,
+  );
 };
 
 KiddoPaint.Display.loadFromLocalStorage = function () {
   var img = new Image();
   img.crossOrigin = "Anonymous";
+  KiddoPaint.Display.restoringDrawing = true;
   img.onload = function () {
+    if (!KiddoPaint.Display.restoringDrawing) return;
+    KiddoPaint.Display.restoringDrawing = false;
     KiddoPaint.Display.clearMain();
     KiddoPaint.Display.main_context.drawImage(img, 0, 0);
+  };
+  img.onerror = function () {
+    KiddoPaint.Display.restoringDrawing = false;
   };
   if (typeof Storage != "undefined" && localStorage.getItem("kiddopaint")) {
     img.src = localStorage.getItem("kiddopaint");
   } else {
     img.src = "static/splash.png";
   }
-};
-
-KiddoPaint.Display.canvasToImageData = function (canvas) {
-  return canvas
-    .getContext("2d")
-    .getImageData(0, 0, canvas.width, canvas.height);
 };
 
 KiddoPaint.Display.imageTypeToCanvas = function (imageData, doDraw) {

@@ -431,19 +431,18 @@ function init_listeners(canvas) {
     },
     false,
   );
-  canvas.addEventListener(
-    "touchend",
-    function (e) {
-      var touch = e.changedTouches[0];
-      var mouseEvent = new MouseEvent("mouseup", {
-        clientX: touch.clientX,
-        clientY: touch.clientY,
-      });
-      canvas.dispatchEvent(mouseEvent);
-      e.preventDefault();
-    },
-    false,
-  );
+  function endTouch(e) {
+    var touch = e.changedTouches[0];
+    if (!touch) return;
+    var mouseEvent = new MouseEvent("mouseup", {
+      clientX: touch.clientX,
+      clientY: touch.clientY,
+    });
+    canvas.dispatchEvent(mouseEvent);
+    e.preventDefault();
+  }
+  canvas.addEventListener("touchend", endTouch);
+  canvas.addEventListener("touchcancel", endTouch);
   canvas.addEventListener(
     "touchmove",
     function (e) {
@@ -503,6 +502,21 @@ function init_listeners(canvas) {
       // Tilde key (~)
       KiddoPaint.Current.modifiedTilde = true;
       return;
+    }
+
+    var target = e.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.matches("input, textarea, select") || target.isContentEditable)
+    ) return;
+
+    if (e.key === "/" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      var search = document.getElementById("stamp-search");
+      if (search && search.getClientRects().length) {
+        search.focus();
+        e.preventDefault();
+        return;
+      }
     }
 
     // '?' key - Show keyboard shortcuts help (always works, even when shortcuts disabled)
@@ -1093,14 +1107,6 @@ function handle_text_tool_key(e) {
   if (e.isComposing || e.keyCode === 229) return false;
   // Don't intercept modifier shortcuts (Cmd/Ctrl/Alt + letter).
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
-  // Don't intercept when the user is typing in a real input field.
-  var t = e.target;
-  if (t && t.tagName) {
-    var tag = t.tagName.toLowerCase();
-    if (tag === "input" || tag === "textarea" || t.isContentEditable) {
-      return false;
-    }
-  }
   var ch = typeof e.key === "string" ? e.key : "";
   if (!KiddoPaint.Speech.SPEAK_PATTERN.test(ch)) return false;
   var upper = ch.toUpperCase();
@@ -1109,26 +1115,26 @@ function handle_text_tool_key(e) {
   // UI mirrors keyboard selection. If the typed character isn't on the
   // current page, leave the existing highlight alone.
   var buttons = document.querySelectorAll('*[id^="xal"]');
-  var match = null;
   for (var i = 0; i < buttons.length; i++) {
-    if (buttons[i].firstChild && buttons[i].firstChild.nodeValue === upper) {
-      match = buttons[i];
+    if (buttons[i].textContent === upper) {
+      highlightTextButton(buttons[i], buttons);
       break;
     }
-  }
-  if (match) {
-    for (var j = 0; j < buttons.length; j++) {
-      var b = buttons[j];
-      if (!b.firstChild) continue;
-      b.style = "display: block;";
-    }
-    match.style = "display: block; border-color:red; border-width: 5px";
   }
   KiddoPaint.Speech.speak(upper);
   // Prevent the key from being treated as a single-key shortcut (e.g. digit
   // multiplier, 'n' next color) when shortcuts are enabled.
   e.preventDefault();
   return true;
+}
+
+function highlightTextButton(selected, buttons) {
+  for (var button of buttons) {
+    button.style.borderColor = "";
+    button.style.borderWidth = "";
+  }
+  selected.style.borderColor = "red";
+  selected.style.borderWidth = "5px";
 }
 
 function update_speech_mute_button() {
@@ -1158,29 +1164,18 @@ function init_text_subtoolbar() {
     var alphaButton = alphaselect[i];
     alphaButton.addEventListener("mousedown", function (ev) {
       reset_ranges();
-      var src = ev.srcElement || ev.target;
-      // if button has no child, it's a blank button -> do nothing.
-      if (src.firstChild == null) {
-        console.log("empty button, no-op.");
-        return;
-      }
-      KiddoPaint.Tools.Stamp.stamp = src.firstChild.nodeValue;
+      var button = ev.currentTarget;
+      var label = button.textContent;
+      if (!label) return;
+      KiddoPaint.Tools.Stamp.stamp = label;
       KiddoPaint.Sounds.Library.playKey(KiddoPaint.Tools.Stamp.stamp);
-      const alphaselect2 = document.querySelectorAll('*[id^="xal"]');
-      for (var j = 0; j < alphaselect2.length; j++) {
-        var b = alphaselect2[j];
-        // Only reset styling for visible buttons (those with content)
-        if (b.firstChild != null) {
-          b.style = "display: block;";
-        }
-      }
-      src.parentNode.style = "border-color:red; border-width: 5px";
+      highlightTextButton(button, alphaselect);
     });
   }
 }
 
 function ev_canvas(ev) {
-  if (!ev) {
+  if (!ev || KiddoPaint.Display.restoringDrawing) {
     return;
   }
   // pre event

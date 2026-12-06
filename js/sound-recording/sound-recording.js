@@ -84,7 +84,7 @@
         var tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).put({ id: id, blob: blob, mime: mime, savedAt: Date.now() });
         tx.oncomplete = function () { db.close(); resolve(); };
-        tx.onerror = function () { db.close(); reject(tx.error); };
+        tx.onabort = function () { db.close(); reject(tx.error); };
       });
     });
   }
@@ -138,9 +138,10 @@
     this.mime = "";
     this.maxTimer = null;
     this.active = false;
+    this.generation = 0;
   }
 
-  Recorder.prototype.start = function () {
+  Recorder.prototype.start = function (onLimit) {
     var self = this;
     if (self.active) return Promise.reject(new Error("already-recording"));
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -149,56 +150,73 @@
     if (typeof MediaRecorder === "undefined") {
       return Promise.reject(new Error("mediarecorder-unsupported"));
     }
+    var generation = ++self.generation;
     return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (generation !== self.generation) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return false;
+      }
       self.stream = stream;
       self.mime = pickMimeType();
       try {
-        self.recorder = self.mime
-          ? new MediaRecorder(stream, { mimeType: self.mime })
-          : new MediaRecorder(stream);
-      } catch (e) {
-        // Mime picked but rejected by impl — retry default.
-        self.recorder = new MediaRecorder(stream);
-        self.mime = "";
+        try {
+          self.recorder = self.mime
+            ? new MediaRecorder(stream, { mimeType: self.mime })
+            : new MediaRecorder(stream);
+        } catch (e) {
+          // Mime picked but rejected by impl — retry default.
+          if (!self.mime) throw e;
+          self.recorder = new MediaRecorder(stream);
+          self.mime = "";
+        }
+        if (!self.mime && self.recorder.mimeType) self.mime = self.recorder.mimeType;
+        self.chunks = [];
+        self.recorder.ondataavailable = function (ev) {
+          if (generation === self.generation && ev.data && ev.data.size > 0) {
+            self.chunks.push(ev.data);
+          }
+        };
+        self.recorder.start();
+      } catch (error) {
+        self._releaseStream();
+        throw error;
       }
-      if (!self.mime && self.recorder.mimeType) self.mime = self.recorder.mimeType;
-      self.chunks = [];
-      self.recorder.ondataavailable = function (ev) {
-        if (ev.data && ev.data.size > 0) self.chunks.push(ev.data);
-      };
       self.active = true;
-      self.recorder.start();
-      // Hard cap — auto-stop at MAX_MS.
-      self.maxTimer = setTimeout(function () {
-        if (self.active) self.stop();
-      }, MAX_MS);
+      self.maxTimer = setTimeout(onLimit, MAX_MS);
+      return true;
     });
   };
 
   Recorder.prototype.stop = function () {
     var self = this;
     if (!self.active) return Promise.resolve(null);
+    self.active = false;
+    clearTimeout(self.maxTimer);
+    self.maxTimer = null;
+    var generation = self.generation;
     return new Promise(function (resolve) {
       var rec = self.recorder;
       rec.onstop = function () {
+        if (generation !== self.generation) {
+          resolve(null);
+          return;
+        }
         var mime = self.mime || "audio/webm";
         var blob = new Blob(self.chunks, { type: mime });
         self._releaseStream();
-        self.active = false;
-        if (self.maxTimer) { clearTimeout(self.maxTimer); self.maxTimer = null; }
         resolve({ blob: blob, mime: mime });
       };
       try {
         rec.stop();
       } catch (e) {
         self._releaseStream();
-        self.active = false;
         resolve(null);
       }
     });
   };
 
   Recorder.prototype.cancel = function () {
+    this.generation += 1;
     if (this.maxTimer) { clearTimeout(this.maxTimer); this.maxTimer = null; }
     if (this.recorder && this.active) {
       try { this.recorder.onstop = null; this.recorder.stop(); } catch (e) {}
@@ -409,45 +427,53 @@
     var rec = buttons.record;
     var play = buttons.play;
 
+    async function finishRecording() {
+      state.busy = true;
+      var id = state.drawingId;
+      try {
+        var result = await state.recorder.stop();
+        setRecording(rec, false);
+        if (id !== state.drawingId) return;
+        if (!result || !result.blob || result.blob.size === 0) {
+          showStatus("No sound captured.");
+          return;
+        }
+        await putSound(id, result.blob, result.mime);
+        if (id !== state.drawingId) return;
+        var meta = readMeta();
+        meta.sound = {
+          drawingId: id,
+          mime: result.mime,
+          durationMs: null,
+          savedAt: Date.now(),
+        };
+        writeMeta(meta);
+        refreshBadge();
+        flashButton(rec, "#5cd16a", 400);
+        showStatus("Sound recorded.");
+      } catch (error) {
+        console.warn("[soundrec] save failed:", error);
+        showStatus("Could not save sound.");
+      } finally {
+        state.busy = false;
+      }
+    }
+
     rec.addEventListener("mousedown", function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
       if (state.busy) return;
       // Toggle behavior: first press starts, second press stops.
       if (state.recorder.active) {
-        state.busy = true;
-        state.recorder.stop().then(function (result) {
-          setRecording(rec, false);
-          state.busy = false;
-          if (!result || !result.blob || result.blob.size === 0) {
-            showStatus("No sound captured.");
-            return;
-          }
-          var id = state.drawingId;
-          putSound(id, result.blob, result.mime).then(function () {
-            var meta = readMeta();
-            meta.sound = {
-              drawingId: id,
-              mime: result.mime,
-              durationMs: null,
-              savedAt: Date.now(),
-            };
-            writeMeta(meta);
-            refreshBadge();
-            flashButton(rec, "#5cd16a", 400);
-            showStatus("Sound recorded.");
-          }).catch(function (err) {
-            console.warn("[soundrec] save failed:", err);
-            showStatus("Could not save sound.");
-          });
-        });
+        void finishRecording();
         return;
       }
       // Stop any current playback before starting a new recording.
       state.player.stop();
       state.busy = true;
-      state.recorder.start().then(function () {
+      state.recorder.start(finishRecording).then(function (started) {
         state.busy = false;
+        if (!started) return;
         setRecording(rec, true);
         showStatus("Recording… (tap mic to stop, max " + Math.round(MAX_MS / 1000) + "s).");
       }).catch(function (err) {
@@ -520,6 +546,7 @@
       if (meta.sound) { delete meta.sound; writeMeta(meta); }
       deleteSound(oldId);
       state.recorder.cancel();
+      setRecording(document.getElementById("record-sound"), false);
       state.player.stop();
       refreshBadge();
     };
@@ -532,7 +559,9 @@
       clearTimeout(wrapRetryTimer);
       wrapRetryTimer = null;
     }
-    state.recorder.cancel();
+    // A recording already stopped by the child still needs its final data event.
+    if (state.recorder.active || !state.recorder.stream) state.recorder.cancel();
+    setRecording(document.getElementById("record-sound"), false);
     state.player.stop();
   }
 

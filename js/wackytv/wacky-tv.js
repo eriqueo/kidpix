@@ -71,6 +71,7 @@ var modalEl = null;
 var videoEl = null; // visible live preview, shown at native resolution
 var sampleStream = null; // kept alive across opens
 var cameraStream = null; // live getUserMedia stream (stopped on close)
+var cameraRequest = 0;
 var facingMode = "user"; // "user" = selfie, "environment" = rear
 var statusEl = null; // permission / no-camera hint line
 var demoBtn = null; // fallback button, shown only if the camera fails
@@ -86,6 +87,7 @@ function setStatus(msg, isError) {
 // Stop all live tracks so the camera indicator light turns off. Safe to call
 // when no stream is open.
 function stopCamera() {
+  cameraRequest += 1;
   if (cameraStream) {
     cameraStream.getTracks().forEach(function (t) {
       t.stop();
@@ -111,6 +113,7 @@ function startCamera(facing) {
 
   setStatus("Starting camera…", false);
   stopCamera();
+  var request = cameraRequest;
   navigator.mediaDevices
     .getUserMedia({
       video: {
@@ -121,6 +124,10 @@ function startCamera(facing) {
       audio: false,
     })
     .then(function (stream) {
+      if (request !== cameraRequest) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return;
+      }
       cameraStream = stream;
       videoEl.srcObject = stream;
       var p = videoEl.play();
@@ -129,6 +136,7 @@ function startCamera(facing) {
       setStatus("", false);
     })
     .catch(function (err) {
+      if (request !== cameraRequest) return;
       var name = err && err.name;
       if (name === "NotAllowedError" || name === "SecurityError") {
         setStatus("Camera blocked. Allow it in your browser, then tap Start.", true);

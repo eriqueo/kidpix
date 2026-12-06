@@ -10,17 +10,6 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5173",
     trace: "on-first-retry",
-    // Disable audio to prevent sounds during testing
-    launchOptions: {
-      // Playwright's bundled Chromium cannot launch on NixOS (missing system
-      // libs); point KIDPIX_CHROMIUM at a system binary to run E2E locally.
-      executablePath: process.env.KIDPIX_CHROMIUM || undefined,
-      args: [
-        "--mute-audio",
-        "--disable-audio-output",
-        "--autoplay-policy=no-user-gesture-required",
-      ],
-    },
   },
 
   projects: [
@@ -28,7 +17,19 @@ export default defineConfig({
     // backing size; the tests hover at fixed positions that assume a full-size canvas.
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1700, height: 1000 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1700, height: 1000 },
+        launchOptions: {
+          // Use system Chromium locally on NixOS if the bundled browser cannot launch.
+          executablePath: process.env.KIDPIX_CHROMIUM || undefined,
+          args: [
+            "--mute-audio",
+            "--disable-audio-output",
+            "--autoplay-policy=no-user-gesture-required",
+          ],
+        },
+      },
     },
     {
       name: "firefox",
