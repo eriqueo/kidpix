@@ -123,20 +123,11 @@ test("an uploaded picture is dithered, queued, persisted, and revealed", async (
       { x: rect.left + rect.width * 0.55, y: rect.top + rect.height * 0.55 },
     ];
     function send(type: string, point: (typeof points)[number]) {
-      const touch = new Touch({
-        identifier: 1,
-        target: canvas,
-        clientX: point.x,
-        clientY: point.y,
-      });
-      canvas.dispatchEvent(
-        new TouchEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          touches: type === "touchend" ? [] : [touch],
-          changedTouches: [touch],
-        }),
-      );
+      const touch = { clientX: point.x, clientY: point.y };
+      canvas.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        touches: type === "touchend" ? [] : [touch],
+        changedTouches: [touch],
+      }));
     }
     send("touchstart", points[0]);
     send("touchmove", points[1]);

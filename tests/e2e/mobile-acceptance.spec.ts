@@ -49,20 +49,11 @@ async function dispatchTouchStroke(page: Page) {
     };
 
     function send(type: "touchstart" | "touchmove" | "touchend", point: typeof start) {
-      const touch = new Touch({
-        identifier: 1,
-        target: canvas,
-        clientX: point.x,
-        clientY: point.y,
-      });
-      canvas.dispatchEvent(
-        new TouchEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          touches: type === "touchend" ? [] : [touch],
-          changedTouches: [touch],
-        }),
-      );
+      const touch = { clientX: point.x, clientY: point.y };
+      canvas.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        touches: type === "touchend" ? [] : [touch],
+        changedTouches: [touch],
+      }));
     }
 
     send("touchstart", start);

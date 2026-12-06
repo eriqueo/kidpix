@@ -109,7 +109,9 @@ test("closing Wacky Cam releases a late camera stream", async ({ page }) => {
 });
 
 test("the microphone saves its recording when the time limit expires", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.clock.install();
+  await initializeKidPix(page);
+  await page.evaluate(() => {
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
       value: async () => new MediaStream(),
     });
@@ -125,8 +127,6 @@ test("the microphone saves its recording when the time limit expires", async ({ 
     }
     Object.defineProperty(window, "MediaRecorder", { value: TestRecorder });
   });
-  await page.clock.install();
-  await initializeKidPix(page);
   const record = page.locator("#record-sound");
   await record.click();
   await expect(page.locator("#statusbar-text")).toContainText("Recording");
