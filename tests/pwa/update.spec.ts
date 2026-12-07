@@ -135,15 +135,20 @@ for (const { outDir, base } of BUILD_TARGETS) {
       const update = await page.evaluate(async () => {
         const registration = await navigator.serviceWorker.ready;
         let controllerChanged = false;
-        navigator.serviceWorker.addEventListener(
-          "controllerchange",
-          () => {
-            controllerChanged = true;
-          },
-          { once: true },
+        // Wait for the takeover itself, capped at 20s: a fixed 5s sleep failed when
+        // precaching the full build ran slowly on a loaded machine.
+        const changed = new Promise((resolveChange) =>
+          navigator.serviceWorker.addEventListener(
+            "controllerchange",
+            () => {
+              controllerChanged = true;
+              resolveChange(null);
+            },
+            { once: true },
+          ),
         );
         await registration.update();
-        await new Promise((resolveWait) => setTimeout(resolveWait, 5_000));
+        await Promise.race([changed, new Promise((resolveWait) => setTimeout(resolveWait, 20_000))]);
         return {
           controllerChanged,
           waiting: registration.waiting?.state ?? null,
