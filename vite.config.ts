@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+import { mediaInstallPacks } from "./pwa/install-pack-build";
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -31,6 +33,7 @@ function legalFilesPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
+  let buildDir: string;
   const base = BASE_BY_MODE[mode] ?? BASE_BY_MODE.production;
 
   return {
@@ -40,6 +43,12 @@ export default defineConfig(({ mode }) => {
       // Keep the root legal files authoritative while shipping them in both
       // standalone release archives and the fully offline Pages build.
       legalFilesPlugin(),
+      {
+        name: "kidpix-install-packs",
+        configResolved(config) {
+          buildDir = resolve(config.root, config.build.outDir);
+        },
+      },
       // Installable, fully-offline PWA (Phase 6 / WS2). The worker source is
       // pwa/sw.ts (injectManifest): Workbox injects the revisioned precache
       // list generated from the actual build output, and the worker adds the
@@ -81,6 +90,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         injectManifest: {
+          manifestTransforms: [async entries => mediaInstallPacks(buildDir, entries)],
           globPatterns: [PRECACHE_GLOB],
           globIgnores: ["**/*.map"],
           maximumFileSizeToCacheInBytes: PRECACHE_MAX_FILE_BYTES,

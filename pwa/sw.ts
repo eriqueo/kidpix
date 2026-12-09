@@ -17,8 +17,10 @@
  * recordings, and settings) lives in localStorage / IndexedDB and is never
  * fetched over the network, so nothing here can copy it into CacheStorage.
  */
+import { installPackPlugin, isInstallPack } from "./install-pack";
 import { clientsClaim } from "workbox-core";
 import {
+  addPlugins,
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   matchPrecache,
@@ -53,7 +55,9 @@ registerRoute(
   },
 );
 
-precacheAndRoute(self.__WB_MANIFEST);
+const entries = self.__WB_MANIFEST.map(entry => typeof entry === "string" ? {url: entry} : entry);
+addPlugins([installPackPlugin(entries.filter(isInstallPack), self.registration)]);
+precacheAndRoute(entries.filter(entry => !isInstallPack(entry)));
 cleanupOutdatedCaches();
 
 // App-shell navigation: any in-scope navigation is answered with the
