@@ -1,42 +1,42 @@
 KiddoPaint.Submenu.line = [
   {
     name: "Thickness 1",
-    imgSrc: "img/line/pw1.png",
+    imgSrc: "img/line/pw1.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 1;
     },
   },
   {
     name: "Thickness 5",
-    imgSrc: "img/line/pw2.png",
+    imgSrc: "img/line/pw2.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 5;
     },
   },
   {
     name: "Thickness 9",
-    imgSrc: "img/line/pw3.png",
+    imgSrc: "img/line/pw3.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 9;
     },
   },
   {
     name: "Thickness 13",
-    imgSrc: "img/line/pw4.png",
+    imgSrc: "img/line/pw4.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 13;
     },
   },
   {
     name: "Thickness 17",
-    imgSrc: "img/line/pw5.png",
+    imgSrc: "img/line/pw5.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 17;
     },
   },
   {
     name: "Thickness 25",
-    imgSrc: "img/line/pw6.png",
+    imgSrc: "img/line/pw6.webp",
     handler: function () {
       KiddoPaint.Tools.Line.size = 25;
     },
