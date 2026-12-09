@@ -2,7 +2,7 @@
 // Deterministic generator for the 10 ColorMe coloring-book pages.
 //
 // Stylistic-equivalent fan-original line art (no verbatim assets). Each page
-// is a 1300x650 8-bit grayscale PNG, pure white background, pure black lines
+// is a 1300x650 1-bit grayscale PNG, pure white background, pure black lines
 // of a fixed 3-pixel weight — chosen so the flood-fill primitive's default
 // luma threshold treats every authored stroke as an outline boundary.
 //
@@ -445,19 +445,22 @@ function encodePNG(gray, w, h) {
   const ihdrData = Buffer.alloc(13);
   ihdrData.writeUInt32BE(w, 0);
   ihdrData.writeUInt32BE(h, 4);
-  ihdrData[8] = 8;  // bit depth
+  ihdrData[8] = 1;  // bit depth
   ihdrData[9] = 0;  // grayscale
   ihdrData[10] = 0; // compression
   ihdrData[11] = 0; // filter
   ihdrData[12] = 0; // interlace
   const ihdr = chunk("IHDR", ihdrData);
 
-  // Raw image data: one filter byte (0 = None) per scanline, then `w` samples.
-  const raw = Buffer.alloc((w + 1) * h);
+  // PNG stores 1-bit grayscale samples most-significant bit first. Each
+  // scanline starts with filter 0 and ends with zero padding to a byte.
+  const stride = 1 + Math.ceil(w / 8);
+  const raw = Buffer.alloc(stride * h);
   for (let y = 0; y < h; y++) {
-    raw[y * (w + 1)] = 0;
     for (let x = 0; x < w; x++) {
-      raw[y * (w + 1) + 1 + x] = gray[y * w + x];
+      const sample = gray[y * w + x];
+      if (sample === 255) raw[y * stride + 1 + (x >> 3)] |= 0x80 >> (x & 7);
+      else if (sample !== 0) throw new Error("ColorMe pages require black or white pixels");
     }
   }
   const idat = chunk("IDAT", deflateSync(raw, { level: 9 }));
