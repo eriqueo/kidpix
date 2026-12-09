@@ -43,7 +43,8 @@ const MIME: Record<string, string> = {
 };
 
 /** Static server for one build dir mounted at `base`; 404 for anything else. */
-async function serveBuild(outDir: string, base: string) {
+async function serveBuild(outDir: string, base: string, corruptAudioPack = false) {
+  const requests: string[] = [];
   const root = resolve(repoRoot, outDir);
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -53,6 +54,11 @@ async function serveBuild(outDir: string, base: string) {
     }
     let rel = decodeURIComponent(url.pathname.slice(base.length));
     if (rel === "" || rel.endsWith("/")) rel += "index.html";
+    requests.push(rel);
+    if (corruptAudioPack && rel.startsWith("offline-audio-")) {
+      res.writeHead(200).end("invalid pack");
+      return;
+    }
     const file = normalize(join(root, rel));
     if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404).end();
@@ -67,6 +73,7 @@ async function serveBuild(outDir: string, base: string) {
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address() as { port: number };
   return {
+    requests,
     origin: `http://127.0.0.1:${port}`,
     close: () =>
       new Promise<void>((ok) => {
@@ -124,6 +131,8 @@ for (const { outDir, base } of BUILD_TARGETS) {
             setTimeout(() => reject(new Error(`worker never became active; worker errors: ${JSON.stringify(workerErrors)}`)), 60_000),
           ),
         ]);
+        expect(server.requests.filter(path => /^offline-(audio|images)-/.test(path))).toHaveLength(2);
+        expect(server.requests.some(path => path.startsWith("snd/text/"))).toBe(false);
         expect(workerErrors, "service worker reported errors during install").toEqual([]);
         expect(["activating", "activated"]).toContain(activeState);
 
@@ -226,3 +235,27 @@ for (const { outDir, base } of BUILD_TARGETS) {
     });
   });
 }
+
+
+// Exercise integrity failure with a real worker and an otherwise healthy origin.
+test("a corrupt audio pack falls back to the original clips", async ({ browser }) => {
+  const server = await serveBuild("dist", "/", true);
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(server.origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    expect(server.requests.filter(path => path.startsWith("offline-audio-"))).toHaveLength(1);
+    expect(server.requests).toContain("snd/text/letters/b.mp3");
+    const fixture = readFileSync(resolve(repoRoot, "dist/snd/text/letters/b.mp3"));
+    await server.close();
+    const actual = await page.evaluate(async () => {
+      const response = await fetch("snd/text/letters/b.mp3");
+      return Array.from(new Uint8Array(await response.arrayBuffer()));
+    });
+    expect(Buffer.from(actual)).toEqual(fixture);
+  } finally {
+    await context.close();
+    await server.close().catch(() => undefined);
+  }
+});

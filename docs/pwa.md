@@ -45,6 +45,10 @@ worker the precache route is always registered first. `pwa/sw.ts` registers a
 `workbox-range-requests` route *before* `precacheAndRoute`, slicing the cached body
 into a `206`. The offline test asserts this path.
 
+### First installation
+
+The build emits two gzip transport files, one for images and one for sound. On first install the worker verifies each pack with SHA-256, decompresses it, and stores the original response bodies under the ordinary Workbox revision keys. The pack itself needs no Cache Storage entry. Unsupported decompression, a missing pack, or a failed integrity check falls back to individual URLs. Existing installations continue to fetch only changed revisions.
+
 ### Precache size
 
 The current entry and byte totals are printed by the build checker. Each runtime file must
