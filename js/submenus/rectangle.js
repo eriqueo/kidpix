@@ -1,42 +1,42 @@
 KiddoPaint.Submenu.rectangle = [
   {
     name: "Thickness 1",
-    imgSrc: "img/line/pw1.png",
+    imgSrc: "img/line/pw1.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 1;
     },
   },
   {
     name: "Thickness 2",
-    imgSrc: "img/line/pw2.png",
+    imgSrc: "img/line/pw2.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 2;
     },
   },
   {
     name: "Thickness 3",
-    imgSrc: "img/line/pw3.png",
+    imgSrc: "img/line/pw3.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 3;
     },
   },
   {
     name: "Thickness 5",
-    imgSrc: "img/line/pw4.png",
+    imgSrc: "img/line/pw4.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 5;
     },
   },
   {
     name: "Thickness 8",
-    imgSrc: "img/line/pw5.png",
+    imgSrc: "img/line/pw5.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 8;
     },
   },
   {
     name: "Thickness 12",
-    imgSrc: "img/line/pw6.png",
+    imgSrc: "img/line/pw6.webp",
     handler: function () {
       KiddoPaint.Tools.Rectangle.thickness = 12;
     },

@@ -1,42 +1,42 @@
 KiddoPaint.Submenu.pencil = [
   {
     name: "Thickness 1",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-1.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-1.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 1;
     },
   },
   {
     name: "Thickness 5",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-2.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-2.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 5;
     },
   },
   {
     name: "Thickness 9",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-3.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-3.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 9;
     },
   },
   {
     name: "Thickness 13",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-4.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-4.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 13;
     },
   },
   {
     name: "Thickness 17",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-5.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-5.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 17;
     },
   },
   {
     name: "Thickness 25",
-    imgSrc: "img/pencil/tool-submenu-pencil-size-6.png",
+    imgSrc: "img/pencil/tool-submenu-pencil-size-6.webp",
     handler: function () {
       KiddoPaint.Tools.Pencil.size = 25;
     },

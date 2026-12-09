@@ -129,6 +129,8 @@ function checkTarget({ outDir, base }) {
   if (!/skipWaiting\(/.test(sw)) fail("sw.js does not call skipWaiting() — an update can remain stranded behind an open client");
   const urls = precacheUrls(sw);
   if (urls.length < PRECACHE_MIN_ENTRIES) fail(`precache has ${urls.length} entries, expected at least ${PRECACHE_MIN_ENTRIES}`);
+  const packs = urls.filter(url => /^offline-(audio|images)-[0-9a-f]{16}\.gz$/.test(url));
+  if (packs.length !== 2) fail("expected image and audio install packs");
   const seen = new Set();
   for (const u of urls) {
     if (seen.has(u)) fail(`precache lists ${u} more than once (duplicate revisions invalidate the worker)`);
@@ -141,11 +143,11 @@ function checkTarget({ outDir, base }) {
     if (exempt(f)) continue;
     if (!seen.has(f)) fail(`deployed file ${f} is not in the precache (extend PRECACHE_GLOB or PRECACHE_EXEMPT)`);
     const bytes = statSync(join(dir, f)).size;
-    if (bytes > PRECACHE_MAX_FILE_BYTES) fail(`${f} is ${bytes} bytes, over the ${PRECACHE_MAX_FILE_BYTES}-byte precache cap`);
+    if (!packs.includes(f) && bytes > PRECACHE_MAX_FILE_BYTES) fail(`${f} is ${bytes} bytes, over the ${PRECACHE_MAX_FILE_BYTES}-byte precache cap`);
   }
 
   if (errors.length === 0) {
-    console.log(`✓ ${outDir} (base ${base}): ${urls.length} precache entries cover ${files.filter((f) => !exempt(f)).length} deployed files; ${icons.length} icons OK`);
+    console.log(`✓ ${outDir} (base ${base}): ${urls.length - packs.length} precache entries and ${packs.length} install packs cover ${files.filter((f) => !exempt(f)).length} deployed files; ${icons.length} icons OK`);
   }
   return errors.map((e) => `${outDir}: ${e}`);
 }
