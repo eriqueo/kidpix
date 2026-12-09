@@ -94,138 +94,147 @@ KiddoPaint.Sounds.Library.unlockPrimarySounds = function () {
 };
 
 // array to randomize
+// Keep a stable element for iPad gesture priming. The offline installer
+// already fetches every clip, so only request media here when it plays.
+function toolAudio(url) {
+  var audio = new Audio();
+  audio.preload = "none";
+  audio.src = url;
+  return audio;
+}
+
 KiddoPaint.Sounds.Library.explosion = [
-  new Audio("snd/eraser/eraser-tnt-explosion.mp3"),
+  toolAudio("snd/eraser/eraser-tnt-explosion.mp3"),
 ];
 KiddoPaint.Sounds.Library.oops = [
-  new Audio("snd/oops/oops0.mp3"),
-  new Audio("snd/oops/oops1.mp3"),
-  new Audio("snd/oops/oops2.mp3"),
-  new Audio("snd/oops/oops3.mp3"),
+  toolAudio("snd/oops/oops0.mp3"),
+  toolAudio("snd/oops/oops1.mp3"),
+  toolAudio("snd/oops/oops2.mp3"),
+  toolAudio("snd/oops/oops3.mp3"),
 ];
 KiddoPaint.Sounds.Library.bubblepops = [
-  new Audio("snd/misc/bubble-pop-1.mp3"),
-  new Audio("snd/misc/bubble-pop-2.mp3"),
-  new Audio("snd/misc/bubble-pop-3.mp3"),
-  new Audio("snd/misc/bubble-pop-4.mp3"),
-  new Audio("snd/misc/bubble-pop-5.mp3"),
+  toolAudio("snd/misc/bubble-pop-1.mp3"),
+  toolAudio("snd/misc/bubble-pop-2.mp3"),
+  toolAudio("snd/misc/bubble-pop-3.mp3"),
+  toolAudio("snd/misc/bubble-pop-4.mp3"),
+  toolAudio("snd/misc/bubble-pop-5.mp3"),
 ];
 
 // single sounds
-KiddoPaint.Sounds.Library.pencil = [new Audio("snd/pencil/pencil.mp3")];
-KiddoPaint.Sounds.Library.stamp = [new Audio("snd/stamp/stamp.mp3")];
-KiddoPaint.Sounds.Library.paintcan = [new Audio("snd/paintcan/paintcan.mp3")];
+KiddoPaint.Sounds.Library.pencil = [toolAudio("snd/pencil/pencil.mp3")];
+KiddoPaint.Sounds.Library.stamp = [toolAudio("snd/stamp/stamp.mp3")];
+KiddoPaint.Sounds.Library.paintcan = [toolAudio("snd/paintcan/paintcan.mp3")];
 KiddoPaint.Sounds.Library.mainmenu = [
-  new Audio("snd/misc/click-main-tools.mp3"),
+  toolAudio("snd/misc/click-main-tools.mp3"),
 ];
 KiddoPaint.Sounds.Library.submenucolor = [
-  new Audio("snd/misc/click-submenu-color.mp3"),
+  toolAudio("snd/misc/click-submenu-color.mp3"),
 ];
 KiddoPaint.Sounds.Library.submenuoption = [
-  new Audio("snd/misc/click-submenu-options.mp3"),
+  toolAudio("snd/misc/click-submenu-options.mp3"),
 ];
-KiddoPaint.Sounds.Library.box = [new Audio("snd/misc/box-during-approx.mp3")];
+KiddoPaint.Sounds.Library.box = [toolAudio("snd/misc/box-during-approx.mp3")];
 KiddoPaint.Sounds.Library.circle = [
-  new Audio("snd/circle/circle-during-approx.mp3"),
+  toolAudio("snd/circle/circle-during-approx.mp3"),
 ];
 
-// KiddoPaint.Sounds.Library. = [new Audio('snd/')];
+// KiddoPaint.Sounds.Library. = [toolAudio('snd/')];
 
-KiddoPaint.Sounds.Library.eraserfade = [new Audio("snd/eraser/fade-2.mp3")];
-KiddoPaint.Sounds.Library.eraser = [new Audio("snd/eraser/eraser.mp3")];
+KiddoPaint.Sounds.Library.eraserfade = [toolAudio("snd/eraser/fade-2.mp3")];
+KiddoPaint.Sounds.Library.eraser = [toolAudio("snd/eraser/eraser.mp3")];
 KiddoPaint.Sounds.Library.doordingdong = [
-  new Audio("snd/eraser/doorbell-ding-dong.mp3"),
+  toolAudio("snd/eraser/doorbell-ding-dong.mp3"),
 ];
 KiddoPaint.Sounds.Library.doorcreak = [
-  new Audio("snd/eraser/doorbell-door-creak.mp3"),
+  toolAudio("snd/eraser/doorbell-door-creak.mp3"),
 ];
 KiddoPaint.Sounds.Library.doorwow = [
-  new Audio("snd/eraser/doorbell-wwoooowwww.mp3"),
+  toolAudio("snd/eraser/doorbell-wwoooowwww.mp3"),
 ];
-KiddoPaint.Sounds.Library.brushbubbly = [new Audio("snd/brush/bubbly.mp3")];
+KiddoPaint.Sounds.Library.brushbubbly = [toolAudio("snd/brush/bubbly.mp3")];
 KiddoPaint.Sounds.Library.brushleakypen = [
-  new Audio("snd/brush/leaky-pen.mp3"),
+  toolAudio("snd/brush/leaky-pen.mp3"),
 ];
-KiddoPaint.Sounds.Library.brushzigzag = [new Audio("snd/brush/zigzag.mp3")];
-KiddoPaint.Sounds.Library.brushdots = [new Audio("snd/brush/dots.mp3")];
-KiddoPaint.Sounds.Library.brushpies = [new Audio("snd/brush/pies.mp3")];
-KiddoPaint.Sounds.Library.brushecho = [new Audio("snd/brush/owl.mp3")];
-KiddoPaint.Sounds.Library.brushnorthern = [new Audio("snd/brush/northern.mp3")];
-KiddoPaint.Sounds.Library.brushfuzzer = [new Audio("snd/brush/fuzzer.mp3")];
-KiddoPaint.Sounds.Library.brushzoom = [new Audio("snd/brush/zoom.mp3")];
-KiddoPaint.Sounds.Library.brushpines = [new Audio("snd/brush/pines.mp3")];
-KiddoPaint.Sounds.Library.brushtwirly = [new Audio("snd/brush/twirly.mp3")];
+KiddoPaint.Sounds.Library.brushzigzag = [toolAudio("snd/brush/zigzag.mp3")];
+KiddoPaint.Sounds.Library.brushdots = [toolAudio("snd/brush/dots.mp3")];
+KiddoPaint.Sounds.Library.brushpies = [toolAudio("snd/brush/pies.mp3")];
+KiddoPaint.Sounds.Library.brushecho = [toolAudio("snd/brush/owl.mp3")];
+KiddoPaint.Sounds.Library.brushnorthern = [toolAudio("snd/brush/northern.mp3")];
+KiddoPaint.Sounds.Library.brushfuzzer = [toolAudio("snd/brush/fuzzer.mp3")];
+KiddoPaint.Sounds.Library.brushzoom = [toolAudio("snd/brush/zoom.mp3")];
+KiddoPaint.Sounds.Library.brushpines = [toolAudio("snd/brush/pines.mp3")];
+KiddoPaint.Sounds.Library.brushtwirly = [toolAudio("snd/brush/twirly.mp3")];
 KiddoPaint.Sounds.Library.brushkaliediscope = [
-  new Audio("snd/brush/kaliediscope.mp3"),
+  toolAudio("snd/brush/kaliediscope.mp3"),
 ];
 KiddoPaint.Sounds.Library.brushrollingdots = [
-  new Audio("snd/brush/rollingdots.mp3"),
+  toolAudio("snd/brush/rollingdots.mp3"),
 ];
-KiddoPaint.Sounds.Library.brushinvert = [new Audio("snd/brush/inverter.mp3")];
-KiddoPaint.Sounds.Library.brushguil = [new Audio("snd/brush/guilloche.mp3")];
-KiddoPaint.Sounds.Library.brushtree = [new Audio("snd/brush/tree.mp3")];
-KiddoPaint.Sounds.Library.brushstars = [new Audio("snd/brush/stars.mp3")];
-KiddoPaint.Sounds.Library.brushxos = [new Audio("snd/brush/xos.mp3")];
-KiddoPaint.Sounds.Library.brushcards = [new Audio("snd/brush/cards.mp3")];
-KiddoPaint.Sounds.Library.brushshapes = [new Audio("snd/brush/shapes.mp3")];
-KiddoPaint.Sounds.Library.brushprints = [new Audio("snd/brush/prints.mp3")];
+KiddoPaint.Sounds.Library.brushinvert = [toolAudio("snd/brush/inverter.mp3")];
+KiddoPaint.Sounds.Library.brushguil = [toolAudio("snd/brush/guilloche.mp3")];
+KiddoPaint.Sounds.Library.brushtree = [toolAudio("snd/brush/tree.mp3")];
+KiddoPaint.Sounds.Library.brushstars = [toolAudio("snd/brush/stars.mp3")];
+KiddoPaint.Sounds.Library.brushxos = [toolAudio("snd/brush/xos.mp3")];
+KiddoPaint.Sounds.Library.brushcards = [toolAudio("snd/brush/cards.mp3")];
+KiddoPaint.Sounds.Library.brushshapes = [toolAudio("snd/brush/shapes.mp3")];
+KiddoPaint.Sounds.Library.brushprints = [toolAudio("snd/brush/prints.mp3")];
 KiddoPaint.Sounds.Library.brushspraypaint = [
-  new Audio("snd/brush/spraypaint.mp3"),
+  toolAudio("snd/brush/spraypaint.mp3"),
 ];
 
 KiddoPaint.Sounds.Library.mixerwallpaper = [
-  new Audio("snd/mixer/wallpaper-jitter-boingo.mp3"),
+  toolAudio("snd/mixer/wallpaper-jitter-boingo.mp3"),
 ];
 KiddoPaint.Sounds.Library.mixerinvert = [
-  new Audio("snd/mixer/inverter-rolling-sound.mp3"),
+  toolAudio("snd/mixer/inverter-rolling-sound.mp3"),
 ];
-KiddoPaint.Sounds.Library.mixervenetian = [new Audio("snd/mixer/venetian.mp3")];
+KiddoPaint.Sounds.Library.mixervenetian = [toolAudio("snd/mixer/venetian.mp3")];
 KiddoPaint.Sounds.Library.mixershadowbox = [
-  new Audio("snd/mixer/shadow-boxes.mp3"),
+  toolAudio("snd/mixer/shadow-boxes.mp3"),
 ];
 KiddoPaint.Sounds.Library.mixerpip = [
-  new Audio("snd/mixer/pip-drum-crash-1.mp3"),
+  toolAudio("snd/mixer/pip-drum-crash-1.mp3"),
 ];
 KiddoPaint.Sounds.Library.mixerframe = [
-  new Audio("snd/misc/western-gun-shot-twirl.mp3"),
+  toolAudio("snd/misc/western-gun-shot-twirl.mp3"),
 ];
 
 // New custom kid-friendly sounds for the new tools (Count Down, Black Hole,
 // Snowflakes, Splash). Stylistic fan-build equivalents — see PR for details.
 KiddoPaint.Sounds.Library.countdowntick = [
-  new Audio("snd/eraser/countdown-tick.mp3"),
+  toolAudio("snd/eraser/countdown-tick.mp3"),
 ];
 KiddoPaint.Sounds.Library.countdownding = [
-  new Audio("snd/eraser/countdown-ding.mp3"),
+  toolAudio("snd/eraser/countdown-ding.mp3"),
 ];
 KiddoPaint.Sounds.Library.blackholewhoosh = [
-  new Audio("snd/eraser/blackhole-whoosh.mp3"),
+  toolAudio("snd/eraser/blackhole-whoosh.mp3"),
 ];
 KiddoPaint.Sounds.Library.mixersnowflakes = [
-  new Audio("snd/mixer/snowflake-sparkle.mp3"),
+  toolAudio("snd/mixer/snowflake-sparkle.mp3"),
 ];
 KiddoPaint.Sounds.Library.mixersplash = [
-  new Audio("snd/mixer/splash-splat.mp3"),
+  toolAudio("snd/mixer/splash-splat.mp3"),
 ];
 
-KiddoPaint.Sounds.Library.unimpl = [new Audio("snd/misc/chord.mp3")];
-KiddoPaint.Sounds.Library.todo = [new Audio("snd/misc/todo.m4a")];
+KiddoPaint.Sounds.Library.unimpl = [toolAudio("snd/misc/chord.mp3")];
+KiddoPaint.Sounds.Library.todo = [toolAudio("snd/misc/todo.m4a")];
 
 // multipart sounds; start, during, end
 KiddoPaint.Sounds.Library.line = [
-  new Audio("snd/line/line-start.mp3"),
-  new Audio("snd/line/line-start.mp3"),
-  new Audio("snd/line/line-end.mp3"),
+  toolAudio("snd/line/line-start.mp3"),
+  toolAudio("snd/line/line-start.mp3"),
+  toolAudio("snd/line/line-end.mp3"),
 ];
 KiddoPaint.Sounds.Library.truck = [
-  new Audio("snd/truck/truck-truckin.mp3"),
-  new Audio("snd/truck/truck-truckin-go.mp3"),
-  new Audio("snd/truck/truck-skid.mp3"),
+  toolAudio("snd/truck/truck-truckin.mp3"),
+  toolAudio("snd/truck/truck-truckin-go.mp3"),
+  toolAudio("snd/truck/truck-skid.mp3"),
 ];
 KiddoPaint.Sounds.Library.xy = [
-  new Audio("snd/brush/xy-start.mp3"),
-  new Audio("snd/brush/xy-during.mp3"),
-  new Audio("snd/brush/xy-end.mp3"),
+  toolAudio("snd/brush/xy-start.mp3"),
+  toolAudio("snd/brush/xy-during.mp3"),
+  toolAudio("snd/brush/xy-end.mp3"),
 ];
 
 KiddoPaint.Sounds.Library.english = {
