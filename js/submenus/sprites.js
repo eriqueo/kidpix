@@ -3,6 +3,11 @@ KiddoPaint.Submenu.sprites = [];
 KiddoPaint.Sprite.sheetPage = 0;
 KiddoPaint.Sprite.currentSearch = ""; // Track current search term
 
+// The original stamp catalog identifies sheets by their source PNG filenames.
+function stampCatalogFilename(sheetPath) {
+  return sheetPath.split("/").pop().replace(/\.webp$/, ".png");
+}
+
 /**
  * Get the human-readable name for a stamp at given coordinates
  * @param {string} sheetPath - Path to spritesheet (e.g., "img/stamp/kidpix-spritesheet-0.png")
@@ -17,7 +22,7 @@ KiddoPaint.Stamps.getStampName = function (sheetPath, row, col) {
   }
 
   // Extract filename from path (e.g., "img/stamp/kidpix-spritesheet-0.png" -> "kidpix-spritesheet-0.png")
-  const filename = sheetPath.split("/").pop();
+  const filename = stampCatalogFilename(sheetPath);
 
   // Find the spritesheet in our data
   const sheet = KiddoPaint.Stamps.namesData?.find(
@@ -41,16 +46,16 @@ KiddoPaint.Stamps.getStampName = function (sheetPath, row, col) {
 };
 
 KiddoPaint.Sprite.sheets = [
-  "img/stamp/kidpix-spritesheet-0.png",
-  "img/stamp/kidpix-spritesheet-0b.png",
-  "img/stamp/kidpix-spritesheet-1.png",
-  "img/stamp/kidpix-spritesheet-2.png",
-  "img/stamp/kidpix-spritesheet-3.png",
-  "img/stamp/kidpix-spritesheet-4.png",
-  "img/stamp/kidpix-spritesheet-5.png",
-  "img/stamp/kidpix-spritesheet-6.png",
-  "img/stamp/kidpix-spritesheet-7.png",
-  "img/stamp/kidpix-spritesheet-8.png",
+  "img/stamp/kidpix-spritesheet-0.webp",
+  "img/stamp/kidpix-spritesheet-0b.webp",
+  "img/stamp/kidpix-spritesheet-1.webp",
+  "img/stamp/kidpix-spritesheet-2.webp",
+  "img/stamp/kidpix-spritesheet-3.webp",
+  "img/stamp/kidpix-spritesheet-4.webp",
+  "img/stamp/kidpix-spritesheet-5.webp",
+  "img/stamp/kidpix-spritesheet-6.webp",
+  "img/stamp/kidpix-spritesheet-7.webp",
+  "img/stamp/kidpix-spritesheet-8.webp",
 ];
 
 KiddoPaint.Sprite.nextSprite = function () {
@@ -101,7 +106,7 @@ KiddoPaint.Sprite.searchAllStamps = function (searchTerm) {
   // Iterate through all sheets
   for (let sheetIndex = 0; sheetIndex < KiddoPaint.Sprite.sheets.length; sheetIndex++) {
     const sheetPath = KiddoPaint.Sprite.sheets[sheetIndex];
-    const filename = sheetPath.split("/").pop();
+    const filename = stampCatalogFilename(sheetPath);
 
     // Find the sheet in namesData
     const sheetData = KiddoPaint.Stamps.namesData?.find(
