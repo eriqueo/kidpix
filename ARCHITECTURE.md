@@ -32,7 +32,7 @@ features that have since shipped. They are not execution queues.
   Colors rails plus a "More actions" sheet that exposes `#statusbar-actions` (Kids Mode,
   Print, Export PNG, Frame, DrawMe) on phone widths, where CSS hides the status bar. One drawer
   is open at a time; the phone rules live in one media block in
-  [src/assets/css/kidpix.css](src/assets/css/kidpix.css). Tablet and desktop keep the status
+  [src/kidpix.css](src/kidpix.css). Tablet and desktop keep the status
   bar inline. Covered by [tests/e2e/mobile-acceptance.spec.ts](tests/e2e/mobile-acceptance.spec.ts).
 - [pwa/](pwa/) and [vite.config.ts](vite.config.ts) own packaging. A build emits a root-based
   `dist/` and GitHub-Pages-based `dist-gh/`; the build checker enforces the offline precache
