@@ -63,7 +63,7 @@ Anything else is dropped before `applyProject` runs.
 
 ## Print
 
-A small `@media print` block in `src/assets/css/kidpix.css` hides the toolbar,
+A small `@media print` block in `src/kidpix.css` hides the toolbar,
 statusbar, subtoolbars and modals, removes the wood frame, and scales `#kiddopaint` to
 the page. `body.printing` is toggled on right before `window.print()` and cleared on
 `afterprint` so the screen view is never disturbed. `print-color-adjust: exact` is set
@@ -93,7 +93,7 @@ Physical browser checks still required:
 - `js/init/file-actions.js` — project Save/Open, PNG export, native share/download
   delivery, Print, and boundary sanitization.
 - `src/kidpix-main.js` — imports `file-actions.js` after `init/kiddopaint.js`.
-- `src/assets/css/kidpix.css` — status-bar button layout and `@media print` rules.
+- `src/kidpix.css` — status-bar button layout and `@media print` rules.
 
 ## Manual smoke
 
