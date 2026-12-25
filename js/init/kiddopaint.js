@@ -760,6 +760,30 @@ function highlightSelectedTool(selectedToolId) {
     "border-color:red; border-width: 5px";
 }
 
+// The pencil and line start a little wider than any of their first width buttons.
+var PEN_WIDTH = 7;
+
+// The red border is how a child who can't read sees what is picked.
+function show_picked(indexes) {
+  var buttons = document
+    .getElementById("genericsubmenu")
+    .getElementsByTagName("button");
+  indexes.forEach(function (index) {
+    if (buttons[index]) {
+      buttons[index].style = "border-color:red; border-width: 5px";
+    }
+  });
+}
+
+// A tool starts with the options its menu shows as picked. Without running them it kept
+// the ones from last time, so a "plain" pencil drew a rainbow whatever color was chosen.
+function pick_options(menu, indexes) {
+  show_picked(indexes);
+  indexes.forEach(function (index) {
+    KiddoPaint.Submenu[menu][index].handler();
+  });
+}
+
 function init_tool_bar() {
   document.getElementById("save").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
@@ -795,20 +819,9 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-pencil");
 
-    // Highlight default pencil subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size button (Size 1)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight Solid texture button (after spacer, so around index 7)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    KiddoPaint.Tools.Pencil.size = PEN_WIDTH;
+    show_picked([0]);
+    pick_options("pencil", [7]);
   });
 
   document.getElementById("line").addEventListener("mousedown", function () {
@@ -819,20 +832,9 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default line subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default size (Size 5, index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (Solid, index 7 - first after spacer)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    KiddoPaint.Tools.Line.size = PEN_WIDTH;
+    show_picked([1]);
+    pick_options("line", [7]);
   });
 
   document.getElementById("square").addEventListener("mousedown", function () {
@@ -843,20 +845,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default square subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default thickness (index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (None, index 7 after thickness controls)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("rectangle", [1, 7]);
   });
 
   document.getElementById("circle").addEventListener("mousedown", function () {
@@ -867,20 +856,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default circle subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default thickness (index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (None, index 7 after thickness controls)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("oval", [1, 7]);
   });
 
   document.getElementById("brush").addEventListener("mousedown", function () {
@@ -915,6 +891,8 @@ function init_tool_bar() {
       show_generic_submenu("sprites");
       KiddoPaint.Tools.Stamp.useColor = false;
       KiddoPaint.Submenu.sprites[0].handler();
+      document.querySelector("#genericsubmenu .stamp-button").style =
+        "border-color:red; border-width: 5px";
     }
   });
 
@@ -940,16 +918,7 @@ function init_tool_bar() {
       KiddoPaint.Display.canvas.classList = "";
       KiddoPaint.Display.canvas.classList.add("cursor-bucket");
 
-      // Highlight default paintcan subtools
-      setTimeout(function () {
-        var buttons = document
-          .getElementById("genericsubmenu")
-          .getElementsByTagName("button");
-        // Highlight default texture (Solid, index 0)
-        if (buttons[0]) {
-          buttons[0].style = "border-color:red; border-width: 5px";
-        }
-      }, 0);
+      pick_options("paintcan", [0]);
     });
 
   document.getElementById("eraser").addEventListener("mousedown", function () {
@@ -960,16 +929,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
     show_generic_submenu("eraser");
 
-    // Highlight default eraser subtool
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size (index 0)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("eraser", [0]);
   });
 
   document.getElementById("truck").addEventListener("mousedown", function () {
@@ -980,16 +940,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default truck subtool
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size (index 0)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("truck", [0]);
   });
 
   document
@@ -1026,16 +977,11 @@ function init_tool_bar() {
       // No auto-load: a page is drawn onto the main canvas only when the user
       // picks one from the submenu, so activating ColorMe never overwrites the
       // drawing in progress. The page tiles (incl. the first one) are right
-      // there in the submenu to choose from.
-      // Highlight first page in the submenu.
-      setTimeout(function () {
-        var buttons = document
-          .getElementById("genericsubmenu")
-          .getElementsByTagName("button");
-        if (buttons[0]) {
-          buttons[0].style = "border-color:red; border-width: 5px";
-        }
-      }, 0);
+      // there in the submenu to choose from. Only the page really on the canvas is
+      // shown as picked.
+      show_picked([
+        KiddoPaint.ColorMe.pages.indexOf(KiddoPaint.ColorMe.currentPage),
+      ]);
     });
   }
 
