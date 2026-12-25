@@ -783,6 +783,10 @@ var picked_options = {
   line: [null, 7],
   rectangle: [1, 7],
   oval: [1, 7],
+  // One group, always starting on its first button.
+  paintcan: [0],
+  eraser: [0],
+  truck: [0],
 };
 
 window.remember_option = function remember_option(menu, group, index) {
@@ -793,7 +797,11 @@ window.remember_option = function remember_option(menu, group, index) {
 // that lit "plain" drew a rainbow.
 function pick_options(menu) {
   var picked = picked_options[menu];
-  show_picked([picked[0] === null ? 1 : picked[0], picked[1]]);
+  show_picked(
+    picked.map(function (index) {
+      return index === null ? 1 : index;
+    }),
+  );
   picked.forEach(function (index) {
     if (index !== null) KiddoPaint.Submenu[menu][index].handler();
   });
@@ -929,7 +937,7 @@ function init_tool_bar() {
       KiddoPaint.Display.canvas.classList = "";
       KiddoPaint.Display.canvas.classList.add("cursor-bucket");
 
-      pick_options("paintcan", [0]);
+      pick_options("paintcan");
     });
 
   document.getElementById("eraser").addEventListener("mousedown", function () {
@@ -940,7 +948,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
     show_generic_submenu("eraser");
 
-    pick_options("eraser", [0]);
+    pick_options("eraser");
   });
 
   document.getElementById("truck").addEventListener("mousedown", function () {
@@ -951,7 +959,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    pick_options("truck", [0]);
+    pick_options("truck");
   });
 
   document
