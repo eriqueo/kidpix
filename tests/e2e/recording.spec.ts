@@ -34,7 +34,18 @@ test("a recording can be stopped from the picture, and Undo after a clear brings
   await expect(badge).toBeVisible();
 
   await page.evaluate(() => window.KiddoPaint.Display.clearAll());
+  // A second tab opening must not throw away what Undo here can still bring back.
+  const otherTab = await page.context().newPage();
+  await initializeKidPix(otherTab);
+  await otherTab.close();
+
   await expect(badge).toBeHidden();
   await page.evaluate(() => window.KiddoPaint.Display.undo());
   await expect(badge).toBeVisible();
+
+  await page.getByRole("button", { name: "Tools" }).tap();
+  await page.locator("#play-sound").tap();
+  await page.waitForFunction(
+    () => window.KiddoPaint.SoundRecording._state.player.audio?.currentTime > 0,
+  );
 });

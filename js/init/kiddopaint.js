@@ -94,12 +94,14 @@ window.init_kiddo_paint = function init_kiddo_paint() {
     // debounced save when the tab closes or backgrounds so the latest strokes aren't lost.
     // pagehide + visibilitychange are the iOS-Safari-reliable signals; beforeunload covers
     // desktop.
-    window.addEventListener("pagehide", KiddoPaint.Display.flushPersist);
-    window.addEventListener("beforeunload", KiddoPaint.Display.flushPersist);
+    function keepDrawing() {
+      finish_stroke();
+      KiddoPaint.Display.flushPersist();
+    }
+    window.addEventListener("pagehide", keepDrawing);
+    window.addEventListener("beforeunload", keepDrawing);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "hidden") {
-        KiddoPaint.Display.flushPersist();
-      }
+      if (document.visibilityState === "hidden") keepDrawing();
     });
 
     init_kiddo_defaults();
@@ -413,6 +415,7 @@ window.reset_ranges = function reset_ranges() {
 };
 
 function init_listeners(canvas) {
+  KiddoPaint.Display.finishStroke = finish_stroke;
   canvas.addEventListener("mousedown", ev_canvas);
   canvas.addEventListener("mousemove", ev_canvas);
   canvas.addEventListener("mouseup", ev_canvas);
@@ -618,7 +621,8 @@ function init_listeners(canvas) {
       // Ctrl+Z or Cmd+Z - undo
       KiddoPaint.Sounds.mainmenu();
       KiddoPaint.Sounds.oops();
-      KiddoPaint.Display.undo(!KiddoPaint.Current.modifiedAlt);
+      finish_stroke();
+      KiddoPaint.Display.undo();
     }
   };
 
@@ -1327,8 +1331,8 @@ function mouse_wheel(ev) {
       KiddoPaint.Current.modifiedCtrlRange = 100;
     }
   }
-  // kick off a redraw of preview
-  if (KiddoPaint.Current.ev) {
+  // Redraw the preview. Replaying a press instead would stamp twice.
+  if (KiddoPaint.Current.ev?.type === "mousemove") {
     ev_canvas(KiddoPaint.Current.ev);
   }
   if (ev.preventDefault) {

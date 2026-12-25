@@ -13,6 +13,7 @@ declare global {
       Display: any;
       Colors: any;
       Sprite: any;
+      ColorMe: any;
       StampEditor: any;
       SoundRecording: any;
     };

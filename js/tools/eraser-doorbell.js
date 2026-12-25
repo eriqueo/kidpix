@@ -116,7 +116,9 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
       KiddoPaint.Display.main_canvas.width / 2,
       0,
     );
-    KiddoPaint.Display.clearAll();
+    // Only the canvas: the drawing itself is not given up until the doors have opened.
+    KiddoPaint.Display.clearTmp();
+    KiddoPaint.Display.clearMain();
 
     KiddoPaint.Sounds.Library.pplaySingle("doordingdong").then(() => {
       if (effect.stopped) return;
@@ -190,6 +192,7 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
       if (iter > totalIter) {
         clearInterval(effect.intervalID);
         KiddoPaint.Display.clearAnim();
+        KiddoPaint.Display.clearAll();
         KiddoPaint.Display.endEffect();
       }
     }

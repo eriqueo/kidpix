@@ -228,6 +228,7 @@
       setStatus(missing.message, true);
       return Promise.reject(missing);
     }
+    KiddoPaint.Display.settle();
     var requestedAt = new Date();
     var fallbackName = defaultProjectName(requestedAt);
     saveOperation = requestProjectFilename(fallbackName)
@@ -277,6 +278,7 @@
       setStatus(missing.message, true);
       return Promise.reject(missing);
     }
+    KiddoPaint.Display.settle();
     var source = main;
     if (typeof window.trimAndFlattenCanvas === "function") {
       try {
@@ -455,6 +457,7 @@
   function printDrawing() {
     if (typeof window.print !== "function") return exportPNG();
     try {
+      KiddoPaint.Display.settle();
       window.print();
       return Promise.resolve();
     } catch (error) {

@@ -15,6 +15,22 @@ test.describe("Pencil Tool Tests", () => {
     await initializeKidPix(page);
   });
 
+  test("twenty quick taps each leave a dot", async ({ page }) => {
+    const canvas = page.locator("#tmpCanvas");
+    const box = (await canvas.boundingBox())!;
+    expect(box.width).toBeGreaterThan(600);
+    expect(box.height).toBeGreaterThan(300);
+    const main = () =>
+      page.evaluate(() => window.KiddoPaint.Display.main_canvas.toDataURL());
+    let before = await main();
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.click(box.x + 40 + i * 25, box.y + box.height / 2);
+      const after = await main();
+      expect(after).not.toBe(before);
+      before = after;
+    }
+  });
+
   test("multi-selection support (size + texture)", async ({ page }) => {
     const consoleErrors = setupConsoleErrorMonitoring(page);
 

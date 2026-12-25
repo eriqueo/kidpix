@@ -191,6 +191,7 @@ KiddoPaint.Display.endEffect = function () {
   KiddoPaint.Display.effect = null;
   KiddoPaint.Display.resumeUndo();
   KiddoPaint.Display.saveToLocalStorage();
+  KiddoPaint.Display.flushPersist();
 };
 
 // Stop a running effect and restore the picture it started from.
@@ -204,6 +205,14 @@ KiddoPaint.Display.cancelEffect = function () {
   KiddoPaint.Display.popAndLoad(KiddoPaint.Display.undoData);
   KiddoPaint.Display.endEffect();
   return true;
+};
+
+// Make main hold the child's whole picture before something reads it: the line being
+// drawn lands on it, and a running effect gives it back. kiddopaint.js owns strokes.
+KiddoPaint.Display.finishStroke = null;
+KiddoPaint.Display.settle = function () {
+  if (KiddoPaint.Display.finishStroke) KiddoPaint.Display.finishStroke();
+  KiddoPaint.Display.cancelEffect();
 };
 
 // Each undo snapshot remembers which drawing it belongs to, so undoing a clear can

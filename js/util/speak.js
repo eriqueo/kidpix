@@ -12,6 +12,9 @@
  * - Feature-detect SpeechSynthesis; degrade to a no-op when unavailable.
  * - Single utterance at a time: cancel-on-overflow so rapid typing doesn't
  *   queue lagging audio.
+ * - readAloud() reads a whole sentence (a DrawMe idea) for children who can't
+ *   read yet. It uses only a voice installed on the device: some browser voices
+ *   send the words to a server, and this app makes no such calls.
  * - Voice selection: wait once for `voiceschanged` (Firefox starts empty)
  *   and prefer an English voice. Best-effort, deterministic given the
  *   browser's voice list.
@@ -119,6 +122,25 @@ KiddoPaint.Speech = (function () {
     return SPEAK_PATTERN.test(ch);
   }
 
+  function deviceVoice() {
+    return window.speechSynthesis.getVoices().find(function (voice) {
+      return voice.localService && /^en/i.test(voice.lang || "");
+    });
+  }
+
+  function readAloud(sentence) {
+    if (!supported || readMuted() || likelyScreenReaderActive()) return;
+    ensureVoices().then(function () {
+      var voice = deviceVoice();
+      if (!voice) return;
+      window.speechSynthesis.cancel();
+      var utter = new window.SpeechSynthesisUtterance(sentence);
+      utter.voice = voice;
+      utter.rate = 0.9;
+      window.speechSynthesis.speak(utter);
+    });
+  }
+
   function speak(ch) {
     if (!canSpeak(ch)) return false;
     // Normalize to uppercase so "a" and "A" sound the same.
@@ -166,5 +188,6 @@ KiddoPaint.Speech = (function () {
     },
     canSpeak: canSpeak,
     speak: speak,
+    readAloud: readAloud,
   };
 })();

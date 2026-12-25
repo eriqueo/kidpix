@@ -10,6 +10,7 @@ KiddoPaint.Tools.Toolbox.Fuzzer = function () {
   this.mousedown = function (ev) {
     tool.isDown = true;
     tool.currentEv = ev;
+    tool.toolDraw(); // a quick tap ends before the timer's first dab
 
     const interval = 37;
     tool.timeout = setTimeout(function draw() {

@@ -504,6 +504,35 @@ test.describe("Stamp Tool Tests", () => {
     assertNoConsoleErrors(consoleErrors, "stamp name highlighting");
   });
 
+  test("Edit Stamp never opens the stamp picked before a slow one", async ({ page }) => {
+    await selectTool(page, TOOL_ID);
+    await page.waitForFunction(() => window.KiddoPaint.Sprite.selected);
+    await page.evaluate(() => {
+      const K = window.KiddoPaint;
+      const real = window.Image;
+      // The next stamp's sheet takes until __arrive() to load.
+      (window as any).Image = function () {
+        const img = new real();
+        Object.defineProperty(img, "src", {
+          set(url: string) {
+            (window as any).__arrive = () => img.setAttribute("src", url);
+          },
+        });
+        return img;
+      };
+      K.Sprite.select(K.Sprite.sheets[0], 0, 5);
+      window.Image = real;
+    });
+    await page.locator("#editstamp").click();
+    const editor = page.getByRole("dialog", { name: "Edit Stamp" });
+    await expect(editor).toHaveCount(0);
+
+    await page.evaluate(() => (window as any).__arrive());
+    await page.waitForFunction(() => !window.KiddoPaint.Sprite.selecting);
+    await page.locator("#editstamp").click();
+    await expect(editor).toBeVisible();
+  });
+
   test("Edit Stamp remains available when the stamp submenu rebuilds", async ({
     page,
   }) => {

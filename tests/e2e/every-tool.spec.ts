@@ -79,7 +79,10 @@ for (const tool of TOOLS) {
     await page.click(`#${tool}`);
 
     const menu = tool === "text" ? "#texttoolbar" : "#genericsubmenu";
-    const buttons = page.locator(`${menu} button:visible`);
+    // Two text buttons turn the page of letters and mute the voice.
+    const buttons = page.locator(
+      `${menu} button:visible:not(#alnext):not(#speechmute)`,
+    );
     const count = await buttons.count();
     expect(count).toBeGreaterThan(5);
 
@@ -93,6 +96,9 @@ for (const tool of TOOLS) {
       await seedPicture(page);
       const before = await picture(page);
       await button.click();
+      // The red border is how a child who can't read sees what is picked.
+      const picked = await button.evaluate((el) => (el as HTMLElement).style.borderColor);
+      if (picked !== "red") broken.push(`${name}: not shown as picked`);
       if (tool === "stamp") {
         await page.waitForFunction(() => !window.KiddoPaint.Sprite.selecting);
       }

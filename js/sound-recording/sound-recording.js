@@ -117,14 +117,18 @@
     });
   }
 
-  function deleteSoundsExcept(id) {
+  // Boot cleanup. Undo in another open tab can still bring a recent sound back, so only
+  // long-abandoned ones go.
+  var ABANDONED_MS = 7 * 24 * 60 * 60 * 1000;
+  function deleteAbandonedSounds(currentId) {
     return openDb().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, "readwrite");
         var store = tx.objectStore(STORE);
-        store.getAllKeys().onsuccess = function (ev) {
-          ev.target.result.forEach(function (key) {
-            if (key !== id) store.delete(key);
+        store.getAll().onsuccess = function (ev) {
+          ev.target.result.forEach(function (sound) {
+            var abandoned = Date.now() - sound.savedAt > ABANDONED_MS;
+            if (abandoned && sound.id !== currentId) store.delete(sound.id);
           });
         };
         tx.oncomplete = function () { db.close(); resolve(); };
@@ -563,8 +567,7 @@
     });
   }
 
-  // Recordings of drawings cleared since the page loaded, by drawing id. Undo history
-  // ends at a reload, so boot deletes whatever no longer belongs to the drawing.
+  // Recordings of drawings cleared since the page loaded, by drawing id.
   var clearedSounds = {};
 
   // Hook clearAll so wiping the canvas also drops the attached sound.
@@ -638,7 +641,7 @@
     attachHandlers(buttons);
     wrapClearAll();
     refreshBadge();
-    deleteSoundsExcept(state.drawingId).catch(function () {});
+    deleteAbandonedSounds(state.drawingId).catch(function () {});
 
     window.addEventListener("pagehide", cleanupAll);
     window.addEventListener("beforeunload", cleanupAll);

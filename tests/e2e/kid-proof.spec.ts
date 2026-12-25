@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, Page, test } from "@playwright/test";
 import { initializeKidPix } from "./shared/tool-helpers";
 
@@ -92,6 +93,164 @@ test("the sliding door goes away even if its sound never finishes", async ({ pag
   await page.waitForFunction(() => window.KiddoPaint.Display.effect);
   await page.waitForFunction(() => !window.KiddoPaint.Display.effect);
   expect(await leftoverLayers(page)).toEqual([]);
+});
+
+test("a reload while the doors are sliding keeps the drawing and its sound", async ({
+  page,
+}) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  const drawingId = () => page.evaluate(() => localStorage.getItem("kiddopaint_drawing_id"));
+  const id = await drawingId();
+  await page.click("#eraser");
+  await page.click(option("Slip-Sliding Away"));
+  await page.evaluate(() => window.KiddoPaint.Display.saveToLocalStorage());
+  await tapCanvas(page, 0.5, 0.5);
+  await page.waitForFunction(() => window.KiddoPaint.Display.effect);
+  await page.waitForTimeout(700);
+
+  await page.reload();
+  await page.waitForSelector("#tmpCanvas");
+  await expect.poll(() => picture(page)).toBe(drawing);
+  expect(await drawingId()).toBe(id);
+});
+
+test("saving during an explosion saves the drawing, not the explosion", async ({ page }) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.click("#eraser");
+  await page.click(option("Firecracker"));
+  await tapCanvas(page, 0.5, 0.5);
+  await page.waitForFunction(() => window.KiddoPaint.Display.effect);
+  await page.click("#save");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save to Files" }).click();
+  const file = JSON.parse(await readFile((await (await download).path())!, "utf8"));
+  expect(file.canvas.png).toBe(drawing);
+});
+
+test("choosing a coloring page during an explosion keeps the page being left", async ({
+  page,
+}) => {
+  await initializeKidPix(page);
+  await page.click("#colorme");
+  const pages = page.locator("#genericsubmenu button");
+  await pages.nth(0).click();
+  await page.waitForFunction(() => window.KiddoPaint.ColorMe.currentPage);
+  await tapCanvas(page, 0.02, 0.02);
+  const colored = await picture(page);
+
+  await page.click("#eraser");
+  await page.click(option("Firecracker"));
+  await tapCanvas(page, 0.5, 0.5);
+  await page.waitForFunction(() => window.KiddoPaint.Display.effect);
+  await page.click("#colorme");
+  await pages.nth(1).click();
+  await expect.poll(() => picture(page)).not.toBe(colored);
+  await page.waitForFunction(() => !window.KiddoPaint.Display.effect);
+  await pages.nth(0).click();
+  await expect.poll(() => picture(page)).toBe(colored);
+});
+
+test("mixers cannot freeze the app on a device without WebGL", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as any;
+    HTMLCanvasElement.prototype.getContext = function (this: any, kind: string, ...rest: any[]) {
+      return kind.includes("webgl") ? null : real.call(this, kind, ...rest);
+    } as any;
+  });
+  const crashes: string[] = [];
+  page.on("pageerror", (error) => crashes.push(error.message));
+  await initializeKidPix(page);
+  await page.click("#jumble");
+  const mixers = page.locator("#genericsubmenu button");
+  for (let i = 0; i < (await mixers.count()); i++) {
+    await mixers.nth(i).click();
+    await tapCanvas(page, 0.5, 0.5);
+    await page.waitForFunction(
+      () => !window.KiddoPaint.Display.effect && window.KiddoPaint.Display.undoOn,
+    );
+  }
+  expect(crashes).toEqual([]);
+
+  const drawing = await drawPicture(page);
+  await page.click("#pencil");
+  await tapCanvas(page, 0.8, 0.8);
+  expect(await picture(page)).not.toBe(drawing);
+});
+
+test("Ctrl+Z in the middle of mixing puts the picture back", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("kiddopaint.settings.keyboardShortcutsEnabled", "true"),
+  );
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.evaluate(() => {
+    const K = window.KiddoPaint;
+    K.Tools.WholeCanvasEffect.effect = "invert";
+    K.Current.tool = K.Tools.WholeCanvasEffect;
+  });
+  const p = await canvasPoint(page, 0.4, 0.4);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 60, p.y);
+  await page.keyboard.press("Control+z");
+  await page.mouse.up();
+  expect(await picture(page)).toBe(drawing);
+  expect(await leftoverLayers(page)).toEqual([]);
+});
+
+test("rolling the wheel while pressing a stamp stamps once", async ({ page }) => {
+  await initializeKidPix(page);
+  await page.click("#stamp");
+  await page.waitForFunction(() => !window.KiddoPaint.Sprite.selecting);
+  const drawing = await drawPicture(page);
+  const p = await canvasPoint(page, 0.8, 0.8);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.wheel(0, 100);
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await page.click("#undo");
+  expect(await picture(page)).toBe(drawing);
+});
+
+test("a reload with the finger still down keeps the line drawn so far", async ({ page }) => {
+  await initializeKidPix(page);
+  await drawPicture(page);
+  await page.click("#pencil");
+  const p = await canvasPoint(page, 0.7, 0.7);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 80, p.y, { steps: 5 });
+  await page.reload();
+  await page.waitForSelector("#tmpCanvas");
+  const ink = () =>
+    page.evaluate(() => {
+      const { data } = window.KiddoPaint.Display.main_context.getImageData(900, 440, 120, 30);
+      return data.some((value: number, i: number) => i % 4 < 3 && value < 128);
+    });
+  await expect.poll(ink).toBe(true);
+});
+
+test("a quick tap with Fuzzer smudges the picture", async ({ page }) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.click("#brush");
+  await page.click(option("Fuzzer"));
+  const p = await canvasPoint(page, 100 / 1300, 0.3); // the edge of the red square
+  await page.evaluate(
+    ({ x, y }) => {
+      for (const type of ["mousedown", "mouseup"]) {
+        window.KiddoPaint.Display.canvas.dispatchEvent(
+          new MouseEvent(type, { clientX: x, clientY: y }),
+        );
+      }
+    },
+    p,
+  );
+  expect(await picture(page)).not.toBe(drawing);
 });
 
 test("a palm resting on the screen neither cuts the line nor draws one", async ({
@@ -228,6 +387,38 @@ test("a stamp bounces and a saved picture flies off without changing the drawing
   await expect(page.locator(".kp-photo")).toHaveCount(1);
   await expect(page.locator(".kp-cheer")).toHaveCount(0);
   expect(await picture(page)).toBe(before);
+});
+
+test("DrawMe says its idea aloud, only with a voice on the device", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__said = [];
+    w.__voices = [
+      { lang: "en-US", name: "server", localService: false },
+      { lang: "en-US", name: "device", localService: true },
+    ];
+    w.SpeechSynthesisUtterance = class {
+      constructor(public text: string) {}
+    };
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => w.__voices,
+        cancel() {},
+        speak: (u: any) => w.__said.push([u.text, u.voice.name]),
+      },
+    });
+  });
+  await initializeKidPix(page);
+  const said = () => page.evaluate(() => (window as any).__said);
+
+  await page.locator("#drawme-button").click();
+  const idea = await page.locator("#statusbar-text").textContent();
+  await expect.poll(said).toEqual([[idea, "device"]]);
+
+  await page.evaluate(() => (window as any).__voices.pop());
+  await page.locator("#drawme-button").click();
+  await page.waitForTimeout(200);
+  expect(await said()).toHaveLength(1);
 });
 
 test.describe("on a phone", () => {

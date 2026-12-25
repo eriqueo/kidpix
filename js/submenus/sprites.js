@@ -127,6 +127,9 @@ KiddoPaint.Sprite.select = function (sheet, row, col) {
     };
     KiddoPaint.Sprite.useSelected();
   };
+  img.onerror = function () {
+    if (KiddoPaint.Sprite.selecting === key) KiddoPaint.Sprite.selecting = null;
+  };
   img.src = sheet;
 };
 
