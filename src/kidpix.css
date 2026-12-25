@@ -353,6 +353,14 @@ body.small-kids-mode .small-kids-hidden {
   height: 52px;
 }
 
+/* A whole coloring page on one button. Drawn pixelated its thin outlines broke up into
+   stray dots; smooth, cropped to the middle and darkened they read as a picture. */
+.toolImg.line-art {
+  object-fit: cover;
+  background: #fff;
+  filter: brightness(0.62) contrast(8);
+}
+
 #genericsubmenu button[title="My Hidden Pictures"] {
   width: 120px;
   padding: 4px 8px;
@@ -1266,9 +1274,9 @@ emj {
   background: #fff;
   border: 3px solid #000;
   border-radius: 4px;
-  width: 32px;
-  height: 32px;
-  font-size: 24px;
+  width: 48px;
+  height: 48px;
+  font-size: 32px;
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -1357,6 +1365,7 @@ emj {
 }
 
 .hidden-picture-card {
+  position: relative;
   display: grid;
   gap: 8px;
   padding: 10px;
@@ -1385,6 +1394,27 @@ emj {
 
 .hidden-picture-card-actions button:last-child {
   background: #ffb3b3;
+}
+
+/* "Throw this away?", covering the card it asks about */
+.ask-delete {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.ask-delete button {
+  width: 64px;
+  height: 64px;
+  border: 3px solid #000;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 32px;
+  cursor: pointer;
 }
 
 /* Shortcuts sections */

@@ -51,3 +51,7 @@ KiddoPaint.Tools.Toolbox.Line = function () {
   };
 };
 KiddoPaint.Tools.Line = new KiddoPaint.Tools.Toolbox.Line();
+
+// Lines that all stay, fanning out from where the finger went down.
+KiddoPaint.Tools.Starburst = new KiddoPaint.Tools.Toolbox.Line();
+KiddoPaint.Tools.Starburst.stomp = false;

@@ -485,6 +485,8 @@ function init_listeners(canvas) {
     false,
   );
 
+  init_clumsy_presses();
+
   // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
   canvas.addEventListener("mouseleave", function () {
     finish_stroke(true);
@@ -631,7 +633,7 @@ function init_listeners(canvas) {
       KiddoPaint.Sounds.mainmenu();
       KiddoPaint.Sounds.oops();
       finish_stroke();
-      KiddoPaint.Display.undo();
+      undo();
     }
   };
 
@@ -657,15 +659,19 @@ function init_listeners(canvas) {
   };
 }
 
+// Make `color` the one in the child's hand, and show it on the big color button.
+KiddoPaint.Colors.select = function (color) {
+  KiddoPaint.Current.color = color;
+  document.getElementById("currentColor").style = "background-color:" + color;
+};
+
 function colorSelect(e) {
   KiddoPaint.Sounds.submenucolor();
   var src = e.srcElement || e.target;
   var colorId = src.id;
   var colorSelected = KiddoPaint.Colors.currentPalette()[colorId];
   if (e.which == 1) {
-    KiddoPaint.Current.color = colorSelected;
-    document.getElementById("currentColor").style =
-      "background-color:" + colorSelected;
+    KiddoPaint.Colors.select(colorSelected);
   } else if (e.which == 3) {
     KiddoPaint.Current.altColor = colorSelected;
   } else if (e.which == 2) {
@@ -757,6 +763,30 @@ function highlightSelectedTool(selectedToolId) {
     "border-color:red; border-width: 5px";
 }
 
+// The pencil and line start a little wider than any of their first width buttons.
+var PEN_WIDTH = 7;
+
+// The red border is how a child who can't read sees what is picked.
+function show_picked(indexes) {
+  var buttons = document
+    .getElementById("genericsubmenu")
+    .getElementsByTagName("button");
+  indexes.forEach(function (index) {
+    if (buttons[index]) {
+      buttons[index].style = "border-color:red; border-width: 5px";
+    }
+  });
+}
+
+// A tool starts with the options its menu shows as picked. Without running them it kept
+// the ones from last time, so a "plain" pencil drew a rainbow whatever color was chosen.
+function pick_options(menu, indexes) {
+  show_picked(indexes);
+  indexes.forEach(function (index) {
+    KiddoPaint.Submenu[menu][index].handler();
+  });
+}
+
 function init_tool_bar() {
   document.getElementById("save").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
@@ -792,20 +822,9 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-pencil");
 
-    // Highlight default pencil subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size button (Size 1)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight Solid texture button (after spacer, so around index 7)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    KiddoPaint.Tools.Pencil.size = PEN_WIDTH;
+    show_picked([0]);
+    pick_options("pencil", [7]);
   });
 
   document.getElementById("line").addEventListener("mousedown", function () {
@@ -816,20 +835,9 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default line subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default size (Size 5, index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (Solid, index 7 - first after spacer)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    KiddoPaint.Tools.Line.size = PEN_WIDTH;
+    show_picked([1]);
+    pick_options("line", [7]);
   });
 
   document.getElementById("square").addEventListener("mousedown", function () {
@@ -840,20 +848,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default square subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default thickness (index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (None, index 7 after thickness controls)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("rectangle", [1, 7]);
   });
 
   document.getElementById("circle").addEventListener("mousedown", function () {
@@ -864,20 +859,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default circle subtools
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight default thickness (index 1)
-      if (buttons[1]) {
-        buttons[1].style = "border-color:red; border-width: 5px";
-      }
-      // Highlight default texture (None, index 7 after thickness controls)
-      if (buttons[7]) {
-        buttons[7].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("oval", [1, 7]);
   });
 
   document.getElementById("brush").addEventListener("mousedown", function () {
@@ -912,6 +894,8 @@ function init_tool_bar() {
       show_generic_submenu("sprites");
       KiddoPaint.Tools.Stamp.useColor = false;
       KiddoPaint.Submenu.sprites[0].handler();
+      document.querySelector("#genericsubmenu .stamp-button").style =
+        "border-color:red; border-width: 5px";
     }
   });
 
@@ -937,16 +921,7 @@ function init_tool_bar() {
       KiddoPaint.Display.canvas.classList = "";
       KiddoPaint.Display.canvas.classList.add("cursor-bucket");
 
-      // Highlight default paintcan subtools
-      setTimeout(function () {
-        var buttons = document
-          .getElementById("genericsubmenu")
-          .getElementsByTagName("button");
-        // Highlight default texture (Solid, index 0)
-        if (buttons[0]) {
-          buttons[0].style = "border-color:red; border-width: 5px";
-        }
-      }, 0);
+      pick_options("paintcan", [0]);
     });
 
   document.getElementById("eraser").addEventListener("mousedown", function () {
@@ -957,16 +932,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
     show_generic_submenu("eraser");
 
-    // Highlight default eraser subtool
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size (index 0)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("eraser", [0]);
   });
 
   document.getElementById("truck").addEventListener("mousedown", function () {
@@ -977,16 +943,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    // Highlight default truck subtool
-    setTimeout(function () {
-      var buttons = document
-        .getElementById("genericsubmenu")
-        .getElementsByTagName("button");
-      // Highlight first size (index 0)
-      if (buttons[0]) {
-        buttons[0].style = "border-color:red; border-width: 5px";
-      }
-    }, 0);
+    pick_options("truck", [0]);
   });
 
   document
@@ -1023,23 +980,18 @@ function init_tool_bar() {
       // No auto-load: a page is drawn onto the main canvas only when the user
       // picks one from the submenu, so activating ColorMe never overwrites the
       // drawing in progress. The page tiles (incl. the first one) are right
-      // there in the submenu to choose from.
-      // Highlight first page in the submenu.
-      setTimeout(function () {
-        var buttons = document
-          .getElementById("genericsubmenu")
-          .getElementsByTagName("button");
-        if (buttons[0]) {
-          buttons[0].style = "border-color:red; border-width: 5px";
-        }
-      }, 0);
+      // there in the submenu to choose from. Only the page really on the canvas is
+      // shown as picked.
+      show_picked([
+        KiddoPaint.ColorMe.pages.indexOf(KiddoPaint.ColorMe.currentPage),
+      ]);
     });
   }
 
   document.getElementById("undo").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
     KiddoPaint.Sounds.oops();
-    KiddoPaint.Display.undo(); // holding opt makes undo button not work; remove modifier
+    undo(); // holding opt makes undo button not work; remove modifier
   });
   document.getElementById("redo").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
@@ -1226,6 +1178,128 @@ function init_text_subtoolbar() {
 // tool gets every event until mouseup, whatever Current.tool becomes in between.
 var stroke = null;
 
+// The browser only counts a press as a tap if the finger holds still and is the only one
+// on the glass. A small child's finger rolls, and the other hand rests on the picture, so
+// buttons seemed dead. If a finger comes up on the button it went down on, press it.
+function init_clumsy_presses() {
+  var presses = new Map(); // finger -> where it went down on which button
+  document.addEventListener(
+    "touchstart",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        var button = touch.target.closest?.("button");
+        if (button) {
+          presses.set(touch.identifier, {
+            button: button,
+            touch: touch,
+            at: button.getBoundingClientRect(),
+          });
+        } else presses.delete(touch.identifier);
+      });
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    "touchend",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        var press = presses.get(touch.identifier);
+        presses.delete(touch.identifier);
+        if (!press) return;
+        // The button moved with the finger: that was scrolling, not pressing.
+        var now = press.button.getBoundingClientRect();
+        if (now.top !== press.at.top || now.left !== press.at.left) return;
+        var rolled = Math.hypot(
+          touch.clientX - press.touch.clientX,
+          touch.clientY - press.touch.clientY,
+        );
+        if (rolled < 10 && e.touches.length === 0) return; // an ordinary tap
+        var under = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (!press.button.contains(under)) return;
+        // Stop the browser pressing it a second time.
+        if (e.cancelable) e.preventDefault();
+        ["mousedown", "mouseup", "click"].forEach(function (type) {
+          press.button.dispatchEvent(
+            new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: touch.clientX,
+              clientY: touch.clientY,
+            }),
+          );
+        });
+      });
+    },
+    { capture: true, passive: false },
+  );
+  document.addEventListener(
+    "touchcancel",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        presses.delete(touch.identifier);
+      });
+    },
+    true,
+  );
+}
+
+// Tools that draw along the way the finger moves, so a tap held still drew nothing at all.
+function draws_by_dragging(tool) {
+  var T = KiddoPaint.Tools;
+  return (
+    [
+      T.Line,
+      T.Starburst,
+      T.Rectangle,
+      T.Oval,
+      T.Scribble,
+      T.Contours,
+      T.Pines,
+      T.Kaleidoscope,
+      T.Inverter,
+      T.Looper,
+      T.EraserHiddenPicture,
+      T.MixerSnowflakes,
+      T.MixerWrapAround,
+      T.MixerZoomIn,
+    ].includes(tool) ||
+    (tool === T.WholeCanvasEffect && tool.effect === JumbleFx.SWIRL)
+  );
+}
+
+// Give such a tool a small wiggle under the fingertip. Returns where it ended.
+function wiggle(tool, ev) {
+  var end;
+  // Always toward the middle, so a tap at the edge has room.
+  var right = ev._x < KiddoPaint.Display.canvas.width / 2 ? 1 : -1;
+  var down = ev._y < KiddoPaint.Display.canvas.height / 2 ? 1 : -1;
+  [
+    [12, -8],
+    [-10, 10],
+    [36, 24],
+  ].forEach(function (step) {
+    end = {
+      _x: Math.max(0, ev._x + step[0] * right),
+      _y: Math.max(0, ev._y + step[1] * down),
+    };
+    tool.mousemove(end);
+  });
+  KiddoPaint.Display.clearPreview();
+  return end;
+}
+
+// A half-made XY to XY shape is the last thing the child did, and it isn't in the
+// saved history yet; take that away before touching the picture underneath.
+function undo() {
+  var xy = KiddoPaint.Tools.Astroid;
+  if (KiddoPaint.Current.tool === xy && xy.points.length) {
+    xy.points = [];
+    KiddoPaint.Display.clearTmp();
+    return;
+  }
+  KiddoPaint.Display.undo();
+}
+
 // End the press for the child. `released` means the pointer really left; otherwise nobody
 // chose to let go, and a tool whose release wipes the picture has `giveUp` for that.
 function finish_stroke(released) {
@@ -1285,17 +1359,20 @@ function ev_canvas(ev) {
 
   if (ev.type === "mousedown") {
     finish_stroke();
-    stroke = { tool: KiddoPaint.Current.tool, ev: ev };
+    stroke = { tool: KiddoPaint.Current.tool, start: ev, ev: ev, moved: false };
   }
   var tool = stroke ? stroke.tool : KiddoPaint.Current.tool;
+  var tapped = false;
   if (ev.type === "mouseup") {
+    tapped = stroke && !stroke.moved;
     stroke = null;
   } else if (stroke) {
+    if (distanceBetween(stroke.start, ev) > 4) stroke.moved = true;
     stroke.ev = ev;
   }
   var func = tool[ev.type];
   if (func) {
-    func(ev);
+    func(tapped && draws_by_dragging(tool) ? wiggle(tool, ev) : ev);
   }
 
   // common ev processing

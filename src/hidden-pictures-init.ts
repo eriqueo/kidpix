@@ -1,3 +1,4 @@
+import { askDelete } from "./ask-delete";
 import {
   HIDDEN_PICTURE_RECORD_VERSION,
   createIndexedDbHiddenPictureStore,
@@ -245,7 +246,9 @@ function renderLibrary(): void {
     remove.type = "button";
     remove.textContent = "Delete";
     remove.setAttribute("aria-label", `Delete ${record.title}`);
-    remove.addEventListener("click", () => void removePicture(record.id));
+    remove.addEventListener("click", () =>
+      askDelete(card, record.title, () => void removePicture(record.id)),
+    );
 
     const controls = document.createElement("div");
     controls.className = "hidden-picture-card-actions";

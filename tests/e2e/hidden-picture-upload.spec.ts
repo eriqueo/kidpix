@@ -193,6 +193,7 @@ test("the library lists and deletes added pictures", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "My Hidden Pictures" });
   await expect(dialog.getByRole("img", { name: "rainbow-picture" })).toBeVisible();
   await dialog.getByRole("button", { name: "Delete rainbow-picture" }).click();
+  await dialog.getByRole("button", { name: "Throw away rainbow-picture" }).click();
 
   await expect(dialog).toContainText("No added photos yet");
   await expect

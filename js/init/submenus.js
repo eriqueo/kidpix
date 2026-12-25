@@ -266,7 +266,8 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
       KiddoPaint.Sprite.currentSearch = ""; // Clear stored search term
       init_sprites_submenu();
       update_sprites_stamps(); // Only rebuild stamps, keep search box
-      searchInput.focus();
+      // On a tablet this would bring the keyboard up over the stamps.
+      if (!window.matchMedia("(pointer: coarse)").matches) searchInput.focus();
     });
 
     // Create results counter
@@ -300,7 +301,9 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
     } else if (buttonDetail.imgSrc) {
       var img = document.createElement("img");
       img.src = buttonDetail.imgSrc;
-      img.className = "toolImg pixelated";
+      img.className = buttonDetail.lineArt
+        ? "toolImg line-art"
+        : "toolImg pixelated";
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.imgJs) {

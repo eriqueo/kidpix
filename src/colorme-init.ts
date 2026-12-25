@@ -3,7 +3,7 @@
  * KiddoPaint namespace so js/tools/colorme.js can call it without import.
  * Loaded after the legacy engine so KiddoPaint already exists.
  */
-import { floodFill, type FillColor } from "../core/colorme/flood-fill";
+import { floodFill, keepLinesVisible, type FillColor } from "../core/colorme/flood-fill";
 import {
   createIndexedDbStore as createSavedStore,
   createMemoryStore as createSavedMemoryStore,
@@ -37,11 +37,14 @@ interface PageMeta {
 interface ColorMeNS {
   pages: PageMeta[];
   floodFill: typeof floodFill;
+  keepLinesVisible: typeof keepLinesVisible;
   // Append a user-uploaded page, persist it, and return it.
   addCustomPage: (meta: PageMeta) => PageMeta;
   // mutable runtime state set by the tool
   active: boolean;
   currentPage: PageMeta | null;
+  // Store which page the saved drawing is, for after a reload.
+  rememberPage: () => void;
 
   // --- Persistent saved coloring pages (survive reloads; see saved-store.ts) ---
   // Snapshot the given full-canvas data URL as a saved page. Pass an existing id
@@ -63,6 +66,9 @@ interface ColorMeNS {
 
 // localStorage key holding the array of user-uploaded coloring pages.
 const CUSTOM_KEY = "kiddopaint_colorme_custom";
+
+// localStorage key saying which page the persisted drawing is a coloring of.
+const CURRENT_KEY = "kiddopaint_colorme_current";
 
 // Read persisted custom pages, tolerating absent/corrupt storage.
 function loadCustomPages(): PageMeta[] {
@@ -145,6 +151,7 @@ const gallery = createColorMeGallery();
 const ns: ColorMeNS = {
   pages,
   floodFill,
+  keepLinesVisible,
   addCustomPage(meta: PageMeta): PageMeta {
     const stored: PageMeta = { ...meta, custom: true };
     ns.pages.push(stored);
@@ -153,6 +160,25 @@ const ns: ColorMeNS = {
   },
   active: false,
   currentPage: null,
+  rememberPage() {
+    try {
+      const page = ns.currentPage;
+      if (!page) localStorage.removeItem(CURRENT_KEY);
+      else {
+        localStorage.setItem(
+          CURRENT_KEY,
+          JSON.stringify({
+            title: page.title,
+            savedId: page.savedId,
+            tile: ns.pages.includes(page),
+            outlined: Boolean(page.url),
+          }),
+        );
+      }
+    } catch {
+      // Storage full or unavailable — the page is only forgotten on reload.
+    }
+  },
 
   async saveCurrentColoring(dataUrl, title, existingId) {
     const id = existingId || newSavedId();
@@ -191,6 +217,25 @@ void savedStore
 for (const cp of loadCustomPages()) {
   ns.pages.push(cp);
 }
+
+// The restored drawing is still a coloring of the page it was before the reload.
+function recallPage(): PageMeta | null {
+  try {
+    const raw = localStorage.getItem(CURRENT_KEY);
+    if (!raw || !localStorage.getItem("kiddopaint")) return null;
+    const was = JSON.parse(raw);
+    if (typeof was?.title !== "string") return null;
+    const page: PageMeta | undefined = was.tile
+      ? ns.pages.find((p) => p.title === was.title)
+      : { file: "", title: was.title, url: was.outlined ? "saved" : "" };
+    if (!page) return null;
+    if (typeof was.savedId === "string") page.savedId = was.savedId;
+    return page;
+  } catch {
+    return null;
+  }
+}
+ns.currentPage = recallPage();
 
 interface KPWithColorMe {
   ColorMe?: ColorMeNS;

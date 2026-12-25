@@ -74,6 +74,7 @@ var cameraStream = null; // live getUserMedia stream (stopped on close)
 var cameraRequest = 0;
 var facingMode = "user"; // "user" = selfie, "environment" = rear
 var statusEl = null; // permission / no-camera hint line
+var captureBtn = null; // shown only while there is a picture to take
 var demoBtn = null; // fallback button, shown only if the camera fails
 
 // --- Camera lifecycle ----------------------------------------------------
@@ -95,6 +96,7 @@ function stopCamera() {
     cameraStream = null;
   }
   if (videoEl) videoEl.srcObject = null;
+  if (captureBtn) captureBtn.hidden = true;
 }
 
 // Request the device camera and pipe it into the visible <video>. We stop any
@@ -166,6 +168,10 @@ function buildModal() {
   overlay.id = "wacky-tv-modal";
   overlay.className = "modal-overlay";
   overlay.style.display = "none";
+  // A tap beside the box closes it, like the other windows.
+  overlay.onclick = function (e) {
+    if (e.target === overlay) closeModal();
+  };
 
   var content = document.createElement("div");
   content.className = "modal-content";
@@ -194,6 +200,9 @@ function buildModal() {
   videoEl.playsInline = true;
   videoEl.style.cssText =
     "display:block;width:100%;max-width:512px;height:auto;background:#000;border:3px solid #000;border-radius:4px;margin:0 auto 12px;";
+  videoEl.addEventListener("loadeddata", function () {
+    if (videoEl.srcObject) captureBtn.hidden = false;
+  });
   body.appendChild(videoEl);
 
   // Status / hint line — camera permission, no-camera, https reminders.
@@ -236,12 +245,13 @@ function buildModal() {
   body.appendChild(controls);
 
   // Capture button
-  var captureBtn = document.createElement("button");
+  captureBtn = document.createElement("button");
   captureBtn.textContent = "📸 Take photo → picture";
   styleBtn(captureBtn);
   captureBtn.style.background = "linear-gradient(180deg,#ffd166,#ffa500)";
   captureBtn.style.fontSize = "1.1em";
   captureBtn.style.width = "100%";
+  captureBtn.hidden = true;
   captureBtn.onclick = captureFrame;
   body.appendChild(captureBtn);
 
