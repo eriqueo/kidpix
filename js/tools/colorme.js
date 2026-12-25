@@ -51,6 +51,19 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     KiddoPaint.Colors.select(bright || "rgb(255, 0, 0)");
   }
 
+  // Another picture is about to cover the page: keep its coloring for a return visit.
+  this.leavePage = function () {
+    if (KiddoPaint.ColorMe.currentPage) snapshotPage(KiddoPaint.ColorMe.currentPage);
+    KiddoPaint.ColorMe.currentPage = null;
+  };
+
+  // The canvas was cleared, so what comes next is not this page. Choosing it again
+  // starts it fresh, and saving must not replace its saved coloring.
+  this.discardPage = function () {
+    working.delete(KiddoPaint.ColorMe.currentPage);
+    KiddoPaint.ColorMe.currentPage = null;
+  };
+
   function showing(page) {
     KiddoPaint.ColorMe.currentPage = page;
     pickCheerfulColor();
@@ -67,15 +80,19 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     var display = KiddoPaint.Display;
     var cw = display.main_canvas.width;
     var ch = display.main_canvas.height;
-    var prev = KiddoPaint.ColorMe.currentPage;
 
     // A running eraser effect puts its picture back first, so that is what we keep.
     display.cancelEffect();
 
-    // Preserve the coloring on the page we're leaving before we overwrite main.
-    if (prev && prev !== pageMeta) {
-      snapshotPage(prev);
+    var prev = KiddoPaint.ColorMe.currentPage;
+    // Pressing the tile of the page already on the canvas must not wipe its coloring.
+    if (prev === pageMeta) {
+      if (onLoaded) onLoaded();
+      return;
     }
+
+    // Preserve the coloring on the page we're leaving before we overwrite main.
+    if (prev) snapshotPage(prev);
 
     var saved = working.get(pageMeta);
     if (saved) {

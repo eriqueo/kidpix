@@ -365,6 +365,7 @@
         // An opened project replaces the picture; a running eraser effect must not wipe it.
         if (display.cancelEffect) display.cancelEffect();
         display.saveUndo();
+        if (KiddoPaint.ColorMe) KiddoPaint.Tools.ColorMe.leavePage();
         display.clearTmp();
         display.clearPreview();
         display.clearMain();

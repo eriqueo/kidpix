@@ -65,6 +65,7 @@ KiddoPaint.Display.flushPersist = function () {
 KiddoPaint.Display.clearAll = function () {
   // clearing anim is resp of callers
   KiddoPaint.Display.saveUndo();
+  if (KiddoPaint.ColorMe) KiddoPaint.Tools.ColorMe.discardPage();
   KiddoPaint.Display.clearPreview();
   KiddoPaint.Display.clearTmp();
   KiddoPaint.Display.clearMain();

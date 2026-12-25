@@ -300,7 +300,9 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
     } else if (buttonDetail.imgSrc) {
       var img = document.createElement("img");
       img.src = buttonDetail.imgSrc;
-      img.className = "toolImg pixelated";
+      img.className = buttonDetail.lineArt
+        ? "toolImg line-art"
+        : "toolImg pixelated";
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.imgJs) {
