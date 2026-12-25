@@ -84,8 +84,9 @@
     mainbar.addEventListener("click", function () {
       if (phoneQuery.matches) closeDrawers();
     });
-    colorbar.addEventListener("click", function () {
-      if (phoneQuery.matches) closeDrawers();
+    // The palette arrows only page through colors, so the drawer waits for a pick.
+    colorbar.addEventListener("click", function (ev) {
+      if (phoneQuery.matches && !ev.target.closest(".colornav")) closeDrawers();
     });
     // DrawMe is the exception: its only output is the prompt it writes into
     // #statusbar-text, which lives inside the sheet, so the sheet stays open.

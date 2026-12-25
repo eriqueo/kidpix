@@ -11,6 +11,7 @@ KiddoPaint.Tools.Toolbox.Pencil = function () {
 
   this.mousedown = function (ev) {
     tool.isDown = true;
+    tool.moved = false;
     tool.lastX = ev._x;
     tool.lastY = ev._y;
   };
@@ -27,7 +28,10 @@ KiddoPaint.Tools.Toolbox.Pencil = function () {
       KiddoPaint.Display.context.lineCap = "round";
       KiddoPaint.Display.context.lineJoin = "round";
       KiddoPaint.Display.context.moveTo(tool.lastX, tool.lastY);
-      KiddoPaint.Display.context.lineTo(ev._x, ev._y);
+      if (ev._x !== tool.lastX || ev._y !== tool.lastY) tool.moved = true;
+      // A tap leaves a dot. Canvas draws nothing at all for a line of length zero.
+      var dot = tool.moved ? 0 : 0.01;
+      KiddoPaint.Display.context.lineTo(ev._x + dot, ev._y);
       KiddoPaint.Display.context.stroke();
       tool.lastX = ev._x;
       tool.lastY = ev._y;

@@ -132,8 +132,7 @@ test("the microphone saves its recording when the time limit expires", async ({ 
   await expect(page.locator("#statusbar-text")).toContainText("Recording");
   await page.clock.fastForward(30_000);
   await expect(page.locator("#statusbar-text")).toContainText("Sound recorded.");
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("kiddopaint_meta") || "{}"));
-  expect(saved.sound?.drawingId).toBeTruthy();
+  await expect(page.locator("#kp-sound-badge")).toBeVisible();
 
   await page.evaluate(() => {
     HTMLMediaElement.prototype.play = async function () {

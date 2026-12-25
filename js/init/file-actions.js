@@ -112,6 +112,13 @@
     status.style.color = isError ? "#b42318" : "";
   }
 
+  // The words are for grown-ups. A child sees the picture fly away and hears it.
+  function showSaved(filename) {
+    setStatus("Saved " + filename);
+    KiddoPaint.Cheer.saved();
+    KiddoPaint.Sounds.Library.playSingle("doorwow");
+  }
+
   function setDownloadFallback(callback) {
     var button = document.getElementById("download-fallback-btn");
     if (!button) return;
@@ -165,7 +172,7 @@
     setDownloadFallback(null);
     if (!canShare) {
       triggerBlobDownload(blob, filename);
-      setStatus("Saved " + filename);
+      showSaved(filename);
       return Promise.resolve({ delivery: "download", filename: filename });
     }
 
@@ -180,14 +187,14 @@
     }
     return Promise.resolve(shareOperation)
       .then(function () {
-        setStatus("Saved " + filename);
+        showSaved(filename);
         return { delivery: "share", filename: filename };
       })
       .catch(function () {
         setStatus("Share closed. Tap Download instead if you still want the file.");
         setDownloadFallback(function () {
           triggerBlobDownload(blob, filename);
-          setStatus("Saved " + filename);
+          showSaved(filename);
         });
         return { delivery: "share-cancelled", filename: filename };
       });
@@ -221,6 +228,7 @@
       setStatus(missing.message, true);
       return Promise.reject(missing);
     }
+    KiddoPaint.Display.settle();
     var requestedAt = new Date();
     var fallbackName = defaultProjectName(requestedAt);
     saveOperation = requestProjectFilename(fallbackName)
@@ -270,6 +278,7 @@
       setStatus(missing.message, true);
       return Promise.reject(missing);
     }
+    KiddoPaint.Display.settle();
     var source = main;
     if (typeof window.trimAndFlattenCanvas === "function") {
       try {
@@ -353,6 +362,8 @@
           return;
         }
         var display = KiddoPaint.Display;
+        // An opened project replaces the picture; a running eraser effect must not wipe it.
+        if (display.cancelEffect) display.cancelEffect();
         display.saveUndo();
         display.clearTmp();
         display.clearPreview();
@@ -460,6 +471,10 @@
   }
 
   function wire() {
+    // Also covers the browser's own Print command.
+    window.addEventListener("beforeprint", function () {
+      KiddoPaint.Display.settle();
+    });
     var printButton = document.getElementById("print-btn");
     if (printButton) {
       printButton.addEventListener("click", function () {

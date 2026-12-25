@@ -381,8 +381,12 @@ KiddoPaint.Sounds.Library.pplaySingle = async function (sound) {
   }
 };
 
+// Resolves when the clip finishes. Animations wait on this, so it must never hang:
+// a clip can be paused by a phone call, or start and never report its end.
+const LONGEST_AWAITED_CLIP_MS = 4000;
 function pplayAudio(audio) {
   return new Promise((res) => {
+    setTimeout(res, LONGEST_AWAITED_CLIP_MS);
     KiddoPaint.Sounds.Library.safePlay(audio).then(function (started) {
       if (!started) res();
     });

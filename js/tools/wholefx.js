@@ -26,12 +26,22 @@ KiddoPaint.Tools.Toolbox.WholeCanvasEffect = function () {
   var tool = this;
   this.isDown = false;
   try { this.gfx = fx.canvas(); } catch (e) { this.gfx = null; } // graceful fallback when WebGL unavailable
-  this.textureGfx = {};
+  this.textureGfx = null;
   this.mainImageData = {};
   this.initialClick = {};
   this.effect = JumbleFx.PANCAKE;
 
+  // Everything else is drawn by WebGL and does nothing on a device without it.
+  var WITHOUT_WEBGL = [
+    JumbleFx.NIGHTVISION,
+    JumbleFx.INVERT,
+    JumbleFx.SUNSHINE,
+    JumbleFx.DITHER,
+    JumbleFx.THRESHOLD,
+  ];
+
   this.mousedown = function (ev) {
+    if (!tool.gfx && !WITHOUT_WEBGL.includes(tool.effect)) return;
     tool.initialClick = ev;
     tool.mainImageData = KiddoPaint.Display.main_context.getImageData(
       0,
@@ -39,7 +49,9 @@ KiddoPaint.Tools.Toolbox.WholeCanvasEffect = function () {
       KiddoPaint.Display.main_canvas.width,
       KiddoPaint.Display.main_canvas.height,
     );
-    tool.textureGfx = tool.gfx.texture(KiddoPaint.Display.main_canvas);
+    if (tool.gfx) {
+      tool.textureGfx = tool.gfx.texture(KiddoPaint.Display.main_canvas);
+    }
     KiddoPaint.Display.saveUndo();
     tool.isDown = true;
     KiddoPaint.Display.clearMain(); // this causes the bug where if the mouse move off screen, the mouseout even clears tmp context and everything is lost; but we need the main clear incase there's alpha it gets double rendered on preview...
@@ -260,8 +272,8 @@ KiddoPaint.Tools.Toolbox.WholeCanvasEffect = function () {
   this.mouseup = function (ev) {
     if (tool.isDown) {
       tool.isDown = false;
-      tool.textureGfx.destroy();
-      tool.textureGfx = {};
+      if (tool.textureGfx) tool.textureGfx.destroy();
+      tool.textureGfx = null;
       tool.mainImageData = {};
       tool.initialClick = {};
       KiddoPaint.Display.saveMainSkipUndo();

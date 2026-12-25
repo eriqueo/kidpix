@@ -61,6 +61,7 @@ KiddoPaint.WackyTV.pasteImageDataToMain = function pasteImageDataToMain(
 
   // Same paste protocol as the rest of the engine: snapshot for undo,
   // then drawImage onto the main context.
+  if (typeof display.cancelEffect === "function") display.cancelEffect();
   if (typeof display.saveUndo === "function") {
     display.saveUndo();
   }

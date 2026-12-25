@@ -1,8 +1,8 @@
 // P4 — Per-session stamp override map + localStorage mirror.
 //
-// Owns KiddoPaint.Stamps.overrides. The Stamps.stamp() shim (added by this
-// module) consults the map before falling back to the original fillText
-// renderer, so existing callers see an unchanged contract.
+// Owns KiddoPaint.Stamps.overrides, keyed by KiddoPaint.Sprite.keyFor(). The
+// stamp submenu and SpritePlacer ask canvasFor() for the child's version before
+// using the original sprite.
 //
 // Override entry shape:
 //   { width, height, pixels: string|null [height][width] }
@@ -10,7 +10,8 @@
 (function (root) {
   var KP = root.KiddoPaint || (root.KiddoPaint = {});
   var SE = KP.StampEditor || (KP.StampEditor = {});
-  var STORAGE_KEY = "kidpix.stampEditor.overrides.v1";
+  // v1 filed every edit under the Text tool's current letter by mistake.
+  var STORAGE_KEY = "kidpix.stampEditor.overrides.v2";
 
   KP.Stamps = KP.Stamps || {};
   if (!KP.Stamps.overrides) KP.Stamps.overrides = {};
@@ -70,50 +71,11 @@
     }
   };
 
-  // Render an override onto a canvas sized to `size`. Used by the stamps shim.
-  Overrides.renderTo = function (key, size) {
-    var ov = Overrides.get(key);
-    if (!ov) return null;
-    if (!root.document) return null;
-    var canvas = root.document.createElement("canvas");
-    canvas.width = Math.max(size + size * 0.05, 24);
-    canvas.height = Math.max(size + size * 0.05, 24);
-    canvas.height += 0.15 * canvas.height;
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
-    ctx.imageSmoothingEnabled = false;
-    var cellW = size / ov.width;
-    var cellH = size / ov.height;
-    for (var y = 0; y < ov.height; y++) {
-      for (var x = 0; x < ov.width; x++) {
-        var c = ov.pixels[y][x];
-        if (c == null) continue;
-        ctx.fillStyle = c;
-        ctx.fillRect(
-          Math.floor(x * cellW),
-          Math.floor(y * cellH),
-          Math.ceil(cellW),
-          Math.ceil(cellH),
-        );
-      }
-    }
-    return canvas;
-  };
-
-  // Install the renderer shim. The original KiddoPaint.Stamps.stamp is kept
-  // and called when no override exists for the key.
-  Overrides.installShim = function () {
-    if (Overrides._shimInstalled) return;
-    var original = KP.Stamps.stamp;
-    if (typeof original !== "function") return; // stamps module not loaded yet
-    KP.Stamps.stamp = function (stamp, alt, ctrl, size, shiftAmount, color) {
-      if (Overrides.has(stamp)) {
-        var canvas = Overrides.renderTo(stamp, size);
-        if (canvas) return canvas;
-      }
-      return original.call(KP.Stamps, stamp, alt, ctrl, size, shiftAmount, color);
-    };
-    Overrides._shimInstalled = true;
+  // The edited stamp at its own size, or null if this stamp was never edited.
+  Overrides.canvasFor = function (key) {
+    if (!Overrides.has(key)) return null;
+    var grid = Overrides.gridForKey(key);
+    return grid.toCanvas(grid.width);
   };
 
   // Build a grid pre-loaded with the existing override for `key`, or an
@@ -131,7 +93,5 @@
 
   Overrides._STORAGE_KEY = STORAGE_KEY;
 
-  // Attempt eager install + load. Safe to no-op if Stamps.stamp isn't ready.
   Overrides.load();
-  Overrides.installShim();
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,8 +1,13 @@
 KiddoPaint.Tools.Toolbox.EraserFadeAway = function () {
   var tool = this;
   this.mousedown = function (ev) {
+    var timers = [];
+    if (!KiddoPaint.Display.beginEffect(() => timers.forEach(clearTimeout))) return;
+    function later(fn, ms) {
+      timers.push(setTimeout(fn, ms));
+    }
     var ctx = KiddoPaint.Display.context;
-    setTimeout(function () {
+    later(function () {
       KiddoPaint.Sounds.eraserfadeb();
       ctx.fillStyle = KiddoPaint.Textures.Screen1();
       ctx.fillRect(
@@ -12,7 +17,7 @@ KiddoPaint.Tools.Toolbox.EraserFadeAway = function () {
         KiddoPaint.Display.canvas.height,
       );
     }, 500);
-    setTimeout(function () {
+    later(function () {
       KiddoPaint.Sounds.eraserfadea();
       ctx.fillStyle = KiddoPaint.Textures.Screen2();
       ctx.fillRect(
@@ -29,7 +34,7 @@ KiddoPaint.Tools.Toolbox.EraserFadeAway = function () {
         KiddoPaint.Display.canvas.height,
       );
     }, 1200);
-    setTimeout(function () {
+    later(function () {
       KiddoPaint.Sounds.eraserfadeb();
       ctx.fillStyle = KiddoPaint.Textures.Screen4();
       ctx.fillRect(
@@ -39,8 +44,9 @@ KiddoPaint.Tools.Toolbox.EraserFadeAway = function () {
         KiddoPaint.Display.canvas.height,
       );
     }, 1900);
-    setTimeout(function () {
+    later(function () {
       KiddoPaint.Display.clearAll();
+      KiddoPaint.Display.endEffect();
     }, 2000);
   };
   this.mousemove = function (ev) {};

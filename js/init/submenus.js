@@ -22,6 +22,27 @@ function highlightSearchTerm(text, searchTerm) {
 }
 
 /**
+ * The picture on a stamp button: the child's edited version if there is one,
+ * otherwise that stamp's 32px window onto its sheet.
+ */
+function stampPicture(detail) {
+  var img = document.createElement("img");
+  var key = KiddoPaint.Sprite.keyFor(
+    detail.spriteSheet,
+    detail.spriteRow,
+    detail.spriteCol,
+  );
+  var edited = KiddoPaint.StampEditor?.Overrides?.canvasFor(key);
+  img.src = edited ? edited.toDataURL() : detail.spriteSheet;
+  img.className = edited
+    ? "tool sprite"
+    : "tool sprite sprite-pos-" + detail.spriteCol + "-" + detail.spriteRow;
+  img.dataset.stampKey = key;
+  img.setAttribute("draggable", "false");
+  return img;
+}
+
+/**
  * Update only the stamp buttons in the sprites submenu, preserving the search box
  */
 window.update_sprites_stamps = function update_sprites_stamps() {
@@ -84,15 +105,7 @@ window.update_sprites_stamps = function update_sprites_stamps() {
         button.appendChild(nameSpan);
       }
     } else if (buttonDetail.spriteSheet) {
-      var img = document.createElement("img");
-      img.src = buttonDetail.spriteSheet;
-      img.className =
-        "tool sprite sprite-pos-" +
-        buttonDetail.spriteCol +
-        "-" +
-        buttonDetail.spriteRow;
-      img.setAttribute("draggable", "false");
-      button.appendChild(img);
+      button.appendChild(stampPicture(buttonDetail));
 
       // Add stamp name text below the image
       if (buttonDetail.name) {
@@ -225,7 +238,6 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
 
     // Handle search input - trigger search and refresh display
     searchInput.addEventListener("input", function (e) {
-      console.log("Stamp search:", e.target.value); // Log search for feature 1 test
       init_sprites_submenu(e.target.value);
       update_sprites_stamps(); // Only rebuild stamps, keep search box
     });
@@ -320,15 +332,7 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
         button.appendChild(nameSpan);
       }
     } else if (buttonDetail.spriteSheet) {
-      var img = document.createElement("img");
-      img.src = buttonDetail.spriteSheet;
-      img.className =
-        "tool sprite sprite-pos-" +
-        buttonDetail.spriteCol +
-        "-" +
-        buttonDetail.spriteRow;
-      img.setAttribute("draggable", "false");
-      button.appendChild(img);
+      button.appendChild(stampPicture(buttonDetail));
 
       // Add stamp name text below the image
       if (buttonDetail.name) {

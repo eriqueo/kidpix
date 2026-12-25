@@ -94,12 +94,14 @@ window.init_kiddo_paint = function init_kiddo_paint() {
     // debounced save when the tab closes or backgrounds so the latest strokes aren't lost.
     // pagehide + visibilitychange are the iOS-Safari-reliable signals; beforeunload covers
     // desktop.
-    window.addEventListener("pagehide", KiddoPaint.Display.flushPersist);
-    window.addEventListener("beforeunload", KiddoPaint.Display.flushPersist);
+    function keepDrawing() {
+      finish_stroke();
+      KiddoPaint.Display.flushPersist();
+    }
+    window.addEventListener("pagehide", keepDrawing);
+    window.addEventListener("beforeunload", keepDrawing);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "hidden") {
-        KiddoPaint.Display.flushPersist();
-      }
+      if (document.visibilityState === "hidden") keepDrawing();
     });
 
     init_kiddo_defaults();
@@ -413,56 +415,97 @@ window.reset_ranges = function reset_ranges() {
 };
 
 function init_listeners(canvas) {
+  KiddoPaint.Display.finishStroke = finish_stroke;
   canvas.addEventListener("mousedown", ev_canvas);
   canvas.addEventListener("mousemove", ev_canvas);
   canvas.addEventListener("mouseup", ev_canvas);
 
-  // Set up touch events for mobile, etc
+  // Set up touch events for mobile, etc. One finger draws at a time: the first one
+  // down owns the stroke until it lifts, and other fingers or a resting palm are ignored.
+  var drawing = false;
+  var drawingFinger;
+  function drawingTouch(e) {
+    return drawing
+      ? Array.from(e.changedTouches).find(function (t) {
+          return t.identifier === drawingFinger;
+        })
+      : undefined;
+  }
   canvas.addEventListener(
     "touchstart",
     function (e) {
-      var touch = e.touches[0];
+      e.preventDefault();
+      var stillDown = Array.from(e.touches).some(function (t) {
+        return t.identifier === drawingFinger;
+      });
+      var touch = e.changedTouches[0];
+      if (drawing && stillDown && touch.identifier !== drawingFinger) return;
+      drawing = true;
+      drawingFinger = touch.identifier;
       var mouseEvent = new MouseEvent("mousedown", {
         clientX: touch.clientX,
         clientY: touch.clientY,
       });
       canvas.dispatchEvent(mouseEvent);
-      e.preventDefault();
     },
     false,
   );
   function endTouch(e) {
-    var touch = e.changedTouches[0];
+    e.preventDefault();
+    var touch = drawingTouch(e);
     if (!touch) return;
+    drawing = false;
     var mouseEvent = new MouseEvent("mouseup", {
       clientX: touch.clientX,
       clientY: touch.clientY,
     });
     canvas.dispatchEvent(mouseEvent);
-    e.preventDefault();
   }
   canvas.addEventListener("touchend", endTouch);
-  canvas.addEventListener("touchcancel", endTouch);
+  // The system took the finger away (a gesture, a call); the child did not let go.
+  canvas.addEventListener("touchcancel", function (e) {
+    e.preventDefault();
+    if (!drawingTouch(e)) return;
+    drawing = false;
+    finish_stroke();
+  });
   canvas.addEventListener(
     "touchmove",
     function (e) {
-      var touch = e.touches[0];
+      e.preventDefault();
+      var touch = drawingTouch(e);
+      if (!touch) return;
       var mouseEvent = new MouseEvent("mousemove", {
         clientX: touch.clientX,
         clientY: touch.clientY,
       });
       canvas.dispatchEvent(mouseEvent);
-      e.preventDefault();
     },
     false,
   );
 
+  // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
   canvas.addEventListener("mouseleave", function () {
-    // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
-    KiddoPaint.Current.tool.mouseup(KiddoPaint.Current.ev);
-    KiddoPaint.Display.clearPreview();
-    KiddoPaint.Display.clearAnim();
-    KiddoPaint.Display.clearBnim();
+    finish_stroke(true);
+  });
+  // Pressing any button also ends the stroke first, so a tool can't be swapped out
+  // while it still holds the picture (whole-picture mixers lift it off the canvas).
+  document.addEventListener(
+    "mousedown",
+    function (e) {
+      if (stroke && e.target !== canvas) finish_stroke();
+    },
+    true,
+  );
+  // A key released while another window has focus never sends keyup here.
+  window.addEventListener("blur", function () {
+    finish_stroke();
+    KiddoPaint.Current.scaling = 1;
+    KiddoPaint.Current.modified = false;
+    KiddoPaint.Current.modifiedAlt = false;
+    KiddoPaint.Current.modifiedCtrl = false;
+    KiddoPaint.Current.modifiedMeta = false;
+    KiddoPaint.Current.modifiedTilde = false;
   });
   canvas.addEventListener("mousewheel", mouse_wheel);
   canvas.addEventListener(
@@ -586,7 +629,8 @@ function init_listeners(canvas) {
       // Ctrl+Z or Cmd+Z - undo
       KiddoPaint.Sounds.mainmenu();
       KiddoPaint.Sounds.oops();
-      KiddoPaint.Display.undo(!KiddoPaint.Current.modifiedAlt);
+      finish_stroke();
+      KiddoPaint.Display.undo();
     }
   };
 
@@ -689,6 +733,9 @@ function show_sub_toolbar(subtoolbar) {
 }
 
 function highlightSelectedTool(selectedToolId) {
+  // A stamp still loading must not take over the tool being picked now.
+  KiddoPaint.Sprite.selecting = null;
+
   // Clear all tool highlights
   document.getElementById("pencil").style = "";
   var colormeBtn = document.getElementById("colorme");
@@ -1174,8 +1221,31 @@ function init_text_subtoolbar() {
   }
 }
 
+// The press in progress: the tool that received mousedown, and its latest event. That
+// tool gets every event until mouseup, whatever Current.tool becomes in between.
+var stroke = null;
+
+// End the press for the child. `released` means the pointer really left; otherwise nobody
+// chose to let go, and a tool whose release wipes the picture has `giveUp` for that.
+function finish_stroke(released) {
+  if (stroke) {
+    var ending = stroke;
+    stroke = null;
+    if (!released && ending.tool.giveUp) ending.tool.giveUp();
+    else ending.tool.mouseup(ending.ev);
+  }
+  // A running effect draws on these layers; leave them to it.
+  if (KiddoPaint.Display.effect) return;
+  KiddoPaint.Display.clearPreview();
+  KiddoPaint.Display.clearAnim();
+  KiddoPaint.Display.clearBnim();
+}
+
 function ev_canvas(ev) {
   if (!ev || KiddoPaint.Display.restoringDrawing) {
+    return;
+  }
+  if (KiddoPaint.Display.effect && !(stroke && ev.type === "mouseup")) {
     return;
   }
   // pre event
@@ -1212,7 +1282,17 @@ function ev_canvas(ev) {
     ev.type = "mouseup";
   }
 
-  var func = KiddoPaint.Current.tool[ev.type];
+  if (ev.type === "mousedown") {
+    finish_stroke();
+    stroke = { tool: KiddoPaint.Current.tool, ev: ev };
+  }
+  var tool = stroke ? stroke.tool : KiddoPaint.Current.tool;
+  if (ev.type === "mouseup") {
+    stroke = null;
+  } else if (stroke) {
+    stroke.ev = ev;
+  }
+  var func = tool[ev.type];
   if (func) {
     func(ev);
   }
@@ -1262,8 +1342,8 @@ function mouse_wheel(ev) {
       KiddoPaint.Current.modifiedCtrlRange = 100;
     }
   }
-  // kick off a redraw of preview
-  if (KiddoPaint.Current.ev) {
+  // Redraw the preview. Replaying a press instead would stamp twice.
+  if (KiddoPaint.Current.ev?.type === "mousemove") {
     ev_canvas(KiddoPaint.Current.ev);
   }
   if (ev.preventDefault) {

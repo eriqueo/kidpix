@@ -212,8 +212,9 @@ This project includes comprehensive testing with both unit tests (Vitest) and en
 
 Our end-to-end tests use a **per-tool architecture** where each drawing tool has its own test file:
 
-- `pencil.spec.ts`, `line.spec.ts`, `wacky-brush.spec.ts`, etc. - Individual tool tests
-- `tool-switching.spec.ts`, `canvas-functionality.spec.ts` - Integration tests
+- `every-tool.spec.ts` - Every option of every tool draws something, and one Undo takes it back
+- `kid-proof.spec.ts` - Things small children do that once lost a drawing or got the app stuck
+- `pencil.spec.ts`, `stamps.spec.ts`, `tool-switching.spec.ts`, etc. - Menus and selection
 - `shared/` - Common test utilities and fixtures
 
 This enables parallel test execution and focused debugging. The runnable configuration is

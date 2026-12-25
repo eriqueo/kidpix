@@ -43,6 +43,10 @@ describe("KiddoPaint.Speech", () => {
     expect(KiddoPaint.Speech.canSpeak("AB")).toBe(false);
   });
 
+  it("readAloud() is a safe no-op when SpeechSynthesis is unavailable", () => {
+    expect(() => KiddoPaint.Speech.readAloud("Draw a cat.")).not.toThrow();
+  });
+
   it("speak() is a safe no-op when SpeechSynthesis is unavailable", () => {
     expect(() => KiddoPaint.Speech.speak("A")).not.toThrow();
     expect(KiddoPaint.Speech.speak("A")).toBe(false);

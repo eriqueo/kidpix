@@ -1,10 +1,13 @@
 // P5 — Modal UI + Edit Stamp toolbar control.
 //
 // Opens an overlay containing the canvas-backed pixel grid and a toolbar
-// (palette / erase / mirror-H / mirror-V / rotate / clear / undo / save /
-// close). On open: seed the grid from any existing override for the current
-// stamp; on save: write back via StampEditor.Overrides.setFromGrid so the
-// main canvas Stamp tool will render the edit.
+// (palette / erase / mirror-H / mirror-V / rotate / clear / original / undo /
+// save / close). On open: seed the grid from the picture stamp in the child's
+// hand, edited or not; on save: file the grid under that stamp's key, put it
+// back in their hand and redraw its button.
+//
+// Every control is a picture, because the children using it can't read yet. The
+// words live in the tooltips.
 
 (function (root) {
   if (!root.document) return; // jsdom-test-safe; nothing to wire in node
@@ -12,7 +15,6 @@
   var KP = root.KiddoPaint || (root.KiddoPaint = {});
   var SE = KP.StampEditor || (KP.StampEditor = {});
   var CELL_PX = 12;
-  var DEFAULT_SIZE = 32;
 
   var state = null;
 
@@ -36,6 +38,25 @@
       "rgb(0,255,0)",
       "rgb(0,0,255)",
     ];
+  }
+
+  // Read a stamp drawing into the grid's rows of colors (null = see-through).
+  function pixelsFrom(canvas) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    var rows = [];
+    for (var y = 0; y < h; y++) {
+      rows[y] = [];
+      for (var x = 0; x < w; x++) {
+        var i = (y * w + x) * 4;
+        rows[y][x] =
+          data[i + 3] < 128
+            ? null
+            : "rgb(" + data[i] + "," + data[i + 1] + "," + data[i + 2] + ")";
+      }
+    }
+    return rows;
   }
 
   function paintGridToScreen() {
@@ -80,225 +101,201 @@
 
   function onPointerDown(ev) {
     ev.preventDefault();
-    state.isDrawing = true;
+    if (state.pointerId !== null) return; // a second finger or resting palm
+    state.pointerId = ev.pointerId;
+    state.canvas.setPointerCapture(ev.pointerId);
     state.grid.beginStroke();
-    var c = eventCell(ev);
-    state.grid.paint(c.x, c.y);
+    state.lastCell = eventCell(ev);
+    state.grid.paint(state.lastCell.x, state.lastCell.y);
     paintGridToScreen();
   }
 
   function onPointerMove(ev) {
-    if (!state.isDrawing) return;
+    if (ev.pointerId !== state.pointerId) return;
     ev.preventDefault();
-    var c = eventCell(ev);
-    state.grid.paint(c.x, c.y);
+    // Fill every square between the last position and this one, so a quick
+    // scribble leaves a line rather than dots.
+    var from = state.lastCell;
+    var to = eventCell(ev);
+    var steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    for (var i = 1; i <= steps; i++) {
+      state.grid.paint(
+        Math.round(from.x + ((to.x - from.x) * i) / steps),
+        Math.round(from.y + ((to.y - from.y) * i) / steps),
+      );
+    }
+    state.lastCell = to;
     paintGridToScreen();
   }
 
-  function onPointerUp() {
-    if (!state.isDrawing) return;
-    state.isDrawing = false;
+  function onPointerUp(ev) {
+    if (!state || ev.pointerId !== state.pointerId) return;
+    state.pointerId = null;
     state.grid.endStroke();
   }
 
-  function selectSwatch(color, btnNode) {
-    state.grid.currentColor = color;
-    state.grid.eraseMode = false;
+  function markActive(btnNode) {
     if (state.activeSwatch) state.activeSwatch.classList.remove("active");
     btnNode.classList.add("active");
     state.activeSwatch = btnNode;
   }
 
-  function selectErase(btnNode) {
-    state.grid.eraseMode = true;
-    if (state.activeSwatch) state.activeSwatch.classList.remove("active");
-    btnNode.classList.add("active");
-    state.activeSwatch = btnNode;
+  // One undoable change to the whole grid.
+  function change(edit) {
+    state.grid.beginStroke();
+    edit(state.grid);
+    state.grid.endStroke();
+    paintGridToScreen();
   }
 
-  function build(stampKey) {
+  function build() {
     var doc = root.document;
 
     var overlay = doc.createElement("div");
     overlay.id = "stamp-editor-overlay";
     overlay.setAttribute("data-kpfid", "09-edit-stamp-editor");
-    overlay.style.cssText =
-      "position:fixed;inset:0;background:rgba(0,0,0,0.55);" +
-      "display:flex;align-items:center;justify-content:center;z-index:9999;";
 
     var modal = doc.createElement("div");
     modal.id = "stamp-editor-modal";
-    modal.style.cssText =
-      "background:#cdcdcd;border:2px solid #333;padding:12px;" +
-      "font-family:sans-serif;color:#111;box-shadow:0 4px 16px rgba(0,0,0,.5);";
-
-    var title = doc.createElement("div");
-    title.textContent = "Edit Stamp — " + (stampKey || "");
-    title.style.cssText = "font-weight:bold;margin-bottom:8px;";
-    modal.appendChild(title);
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-label", "Edit Stamp");
 
     var canvas = doc.createElement("canvas");
-    canvas.width = DEFAULT_SIZE * CELL_PX;
-    canvas.height = DEFAULT_SIZE * CELL_PX;
-    canvas.style.cssText =
-      "image-rendering:pixelated;display:block;background:#fff;border:1px solid #333;cursor:crosshair;";
+    canvas.width = state.grid.width * CELL_PX;
+    canvas.height = state.grid.height * CELL_PX;
     modal.appendChild(canvas);
 
-    var bar = doc.createElement("div");
-    bar.style.cssText = "margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;";
+    var controls = doc.createElement("div");
+    controls.className = "stamp-editor-controls";
+    modal.appendChild(controls);
 
-    // palette swatches
-    var palette = activePalette();
-    var swatchWrap = doc.createElement("div");
-    swatchWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:2px;margin-right:8px;";
-    palette.forEach(function (color) {
-      var sw = doc.createElement("button");
-      sw.type = "button";
-      sw.title = color;
-      sw.style.cssText =
-        "width:20px;height:20px;background:" +
-        color +
-        ";border:1px solid #333;padding:0;cursor:pointer;";
-      sw.addEventListener("click", function () {
-        selectSwatch(color, sw);
-      });
-      swatchWrap.appendChild(sw);
-      if (!state || !state.activeSwatch) {
-        // pick the first as default
-        state && selectSwatch(color, sw);
-      }
-    });
-    bar.appendChild(swatchWrap);
+    function row(className) {
+      var div = doc.createElement("div");
+      div.className = className;
+      controls.appendChild(div);
+      return div;
+    }
 
-    function toolBtn(label, title, onClick) {
+    function button(parent, label, title, onClick) {
       var b = doc.createElement("button");
       b.type = "button";
       b.textContent = label;
       b.title = title;
-      b.style.cssText =
-        "padding:4px 8px;background:#eee;border:1px solid #333;cursor:pointer;";
-      b.addEventListener("click", onClick);
-      bar.appendChild(b);
+      b.setAttribute("aria-label", title);
+      b.addEventListener("click", function () {
+        onClick(b);
+      });
+      parent.appendChild(b);
       return b;
     }
 
-    var eraseBtn = toolBtn("Erase", "Erase (transparent)", function () {
-      selectErase(eraseBtn);
+    var swatches = row("stamp-editor-swatches");
+    var startSwatch = null;
+    activePalette().forEach(function (color) {
+      var sw = button(swatches, "", color, function () {
+        state.grid.currentColor = color;
+        state.grid.eraseMode = false;
+        markActive(sw);
+      });
+      sw.style.background = color;
+      if (!startSwatch || color === (KP.Current && KP.Current.color)) {
+        startSwatch = sw;
+      }
     });
 
-    toolBtn("⇋ H", "Mirror horizontal", function () {
-      state.grid.beginStroke();
-      SE.Transforms.mirrorH(state.grid);
-      state.grid.endStroke();
-      paintGridToScreen();
+    var tools = row("stamp-editor-tools");
+    button(tools, "🧽", "Erase", function (b) {
+      state.grid.eraseMode = true;
+      markActive(b);
     });
-    toolBtn("⇵ V", "Mirror vertical", function () {
-      state.grid.beginStroke();
-      SE.Transforms.mirrorV(state.grid);
-      state.grid.endStroke();
-      paintGridToScreen();
+    button(tools, "↔️", "Mirror horizontal", function () {
+      change(SE.Transforms.mirrorH);
     });
-    toolBtn("↻", "Rotate 90° CW", function () {
-      if (state.grid.width !== state.grid.height) return;
-      state.grid.beginStroke();
-      SE.Transforms.rotateCW(state.grid);
-      state.grid.endStroke();
-      paintGridToScreen();
+    button(tools, "↕️", "Mirror vertical", function () {
+      change(SE.Transforms.mirrorV);
     });
-    toolBtn("Clear", "Clear", function () {
-      state.grid.beginStroke();
-      SE.Transforms.clear(state.grid);
-      state.grid.endStroke();
-      paintGridToScreen();
+    button(tools, "🔄", "Rotate", function () {
+      change(SE.Transforms.rotateCW);
     });
-    toolBtn("Undo", "Undo last stroke", function () {
+    button(tools, "🗑️", "Clear", function () {
+      change(SE.Transforms.clear);
+    });
+    // Without this, a stamp a child scribbled over would be gone for good.
+    var original = button(tools, "", "Put the first picture back", function () {
+      change(function (grid) {
+        grid.replacePixels(pixelsFrom(state.stamp.original));
+      });
+    });
+    var face = doc.createElement("img");
+    face.src = state.stamp.original.toDataURL();
+    face.alt = "";
+    original.appendChild(face);
+    button(tools, "↩️", "Undo", function () {
       state.grid.undoLastStroke();
       paintGridToScreen();
     });
 
-    var spacer = doc.createElement("div");
-    spacer.style.cssText = "flex:1;";
-    bar.appendChild(spacer);
+    var finish = row("stamp-editor-finish");
+    button(finish, "✕", "Cancel", close).className = "stamp-editor-cancel";
+    button(finish, "✓", "Save", save).className = "stamp-editor-save";
 
-    toolBtn("Save", "Save stamp", function () {
-      SE.Overrides.setFromGrid(state.stampKey, state.grid);
-      close();
-    });
-    toolBtn("Cancel", "Cancel", function () {
-      close();
-    });
-
-    modal.appendChild(bar);
     overlay.appendChild(modal);
 
-    // event handlers scoped to the modal canvas, not the global doc
-    canvas.addEventListener("mousedown", onPointerDown);
-    canvas.addEventListener("mousemove", onPointerMove);
-    root.addEventListener("mouseup", onPointerUp);
-    canvas.addEventListener("touchstart", function (ev) {
-      if (ev.touches.length)
-        onPointerDown({
-          clientX: ev.touches[0].clientX,
-          clientY: ev.touches[0].clientY,
-          preventDefault: function () {
-            ev.preventDefault();
-          },
-        });
-    });
-    canvas.addEventListener("touchmove", function (ev) {
-      if (ev.touches.length)
-        onPointerMove({
-          clientX: ev.touches[0].clientX,
-          clientY: ev.touches[0].clientY,
-          preventDefault: function () {
-            ev.preventDefault();
-          },
-        });
-    });
-    canvas.addEventListener("touchend", onPointerUp);
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
 
-    return { overlay: overlay, modal: modal, canvas: canvas, eraseBtn: eraseBtn };
+    state.overlay = overlay;
+    state.canvas = canvas;
+    state.gridCtx = canvas.getContext("2d");
+    startSwatch.click();
   }
 
-  function open(stampKey) {
+  function open() {
     if (state) close();
-    var key = stampKey || (KP.Tools && KP.Tools.Stamp && KP.Tools.Stamp.stamp);
-    if (!key) return;
+    var stamp = KP.Sprite && KP.Sprite.selected;
+    if (!stamp) return; // the stamp just tapped is still loading
 
-    var built = build(key);
-    var grid = SE.Overrides.gridForKey(key, DEFAULT_SIZE);
-    // Default currentColor from the global picker if available.
-    if (KP.Current && KP.Current.color) grid.currentColor = KP.Current.color;
-
+    var grid = SE.Overrides.gridForKey(stamp.key, stamp.original.width);
+    if (!SE.Overrides.has(stamp.key)) {
+      grid.replacePixels(pixelsFrom(stamp.original));
+    }
     state = {
-      stampKey: key,
-      overlay: built.overlay,
-      canvas: built.canvas,
-      gridCtx: built.canvas.getContext("2d"),
+      stamp: stamp,
       grid: grid,
-      isDrawing: false,
+      pointerId: null,
+      lastCell: null,
       activeSwatch: null,
-      previousTool: KP.Current && KP.Current.tool,
     };
-
-    // Visually mark the first swatch as active
-    var firstSwatch = built.modal.querySelector("button[title^='rgb']");
-    if (firstSwatch) selectSwatch(grid.currentColor, firstSwatch);
-
-    root.document.body.appendChild(built.overlay);
+    build();
+    root.document.body.appendChild(state.overlay);
     paintGridToScreen();
+  }
+
+  function save() {
+    var stamp = state.stamp;
+    var untouched =
+      JSON.stringify(state.grid.pixels) ===
+      JSON.stringify(pixelsFrom(stamp.original));
+    if (untouched) SE.Overrides.clear(stamp.key);
+    else SE.Overrides.setFromGrid(stamp.key, state.grid);
+
+    var picture = state.grid.toCanvas(state.grid.width).toDataURL();
+    root.document
+      .querySelectorAll("#genericsubmenu img[data-stamp-key]")
+      .forEach(function (img) {
+        if (img.dataset.stampKey !== stamp.key) return;
+        img.className = "tool sprite";
+        img.src = picture;
+      });
+    close();
+    KP.Sprite.useSelected();
   }
 
   function close() {
     if (!state) return;
-    if (state.overlay && state.overlay.parentNode) {
-      state.overlay.parentNode.removeChild(state.overlay);
-    }
-    // Restore prior tool so the main paint flow isn't left in an odd mode.
-    if (state.previousTool && KP.Current) {
-      KP.Current.tool = state.previousTool;
-    }
-    root.removeEventListener("mouseup", onPointerUp);
+    state.overlay.remove();
     state = null;
   }
 
@@ -321,12 +318,8 @@
     btn.id = "editstamp";
     btn.className = "tool";
     btn.title = "Edit Stamp";
-    btn.textContent = "✎";
-    btn.style.cssText =
-      "font-size:24px;line-height:1;padding:8px;min-width:48px;min-height:48px;";
-    btn.addEventListener("click", function () {
-      open();
-    });
+    btn.textContent = "✏️";
+    btn.addEventListener("click", open);
     menu.appendChild(btn);
   }
 
@@ -336,7 +329,12 @@
     if (stampBtn) {
       stampBtn.addEventListener("mousedown", function () {
         // Defer so init code that rebuilds the submenu runs first.
-        setTimeout(ensureEditStampButton, 0);
+        setTimeout(function () {
+          // Ctrl opens the sticker submenu instead, which has nothing to edit.
+          if (doc.getElementById("stamp-search-container")) {
+            ensureEditStampButton();
+          }
+        }, 0);
       });
     }
     // Also expose a manual hook in case other init paths show the submenu.

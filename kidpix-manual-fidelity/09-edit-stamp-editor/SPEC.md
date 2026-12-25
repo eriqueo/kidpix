@@ -46,11 +46,12 @@ override, and have the main canvas Stamp tool render the edit.
 - **Primary:** in-memory per-session override map
   `KiddoPaint.Stamps.overrides[key] = { width, height, pixels }`.
 - **Secondary (best-effort):** mirror to `localStorage` under
-  `kidpix.stampEditor.overrides.v1`, so edits survive a reload. Failures
+  `kidpix.stampEditor.overrides.v2`, so edits survive a reload. Failures
   (quota, disabled storage) are swallowed; in-memory map is the source of
   truth.
-- **Key:** the stamp identifier — for emoji stamps this is the emoji string
-  itself (`KiddoPaint.Tools.Stamp.stamp`).
+- **Key:** the stamp's place on its sprite sheet, from `KiddoPaint.Sprite.keyFor()`.
+  (Storage v1 used the Text tool's current letter by mistake, so its entries
+  are not read.)
 
 ### Transparency encoding
 - `pixels[y][x] === null` means transparent. Stored as `null` in JSON for
@@ -58,13 +59,9 @@ override, and have the main canvas Stamp tool render the edit.
   canvas, so the alpha channel handles itself.
 
 ### Stamp slot data shape
-- The existing renderer is text-based: `KiddoPaint.Stamps.stamp(stamp, alt,
-  ctrl, size, hueShift, color)` calls `ctx.fillText(stamp, …)`. There is no
-  native bitmap slot. The integration shim wraps that function: if an override
-  exists for `stamp`, the override bitmap is drawn onto a canvas sized the same
-  way the text renderer would size it; otherwise the original fillText path
-  runs unchanged. This keeps the renderer's interface (canvas-out, same
-  dimensions) intact — no callers need to change.
+- Stamps are 32 × 32 crops of a sprite sheet, placed by `SpritePlacer`. When a
+  child has edited one, `Overrides.canvasFor(key)` supplies the edited bitmap to
+  both the submenu button and the placer; otherwise the original crop is used.
 
 ### Edit Stamp control (toolbar wiring)
 - A `#editstamp` button is appended to the sprites submenu when the Stamp tool
@@ -96,9 +93,8 @@ Boundaries:
 
 ## Killvector mitigations (cross-ref)
 
-- v1 (shape mismatch): override is consumed by a shim inside
-  `KiddoPaint.Stamps.stamp`, which already produces a `<canvas>`. Same
-  output type → no caller change.
+- v1 (shape mismatch): `canvasFor()` returns a 32 × 32 canvas, the same thing
+  the sprite crop produces, so the placer needs no special case.
 - v2 (persistence): explicit decision above — in-memory primary,
   localStorage best-effort.
 - v3 (manual gaps): single-level undo + square grid + 90°-only rotate

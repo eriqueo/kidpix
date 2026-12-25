@@ -55,21 +55,6 @@ describe("sound-recording UI + helpers", () => {
     expect(window.KiddoPaint.ToolDescriptions["Play Sound"]).toMatch(/play/i);
   });
 
-  it("exposes a versioned meta schema with backward-compat read", async () => {
-    await loadModule();
-    const api = window.KiddoPaint.SoundRecording;
-    expect(api.SCHEMA_VERSION).toBeGreaterThanOrEqual(2);
-
-    // Pre-feature save: no meta -> defaults to current version, no sound.
-    expect(api.readMeta()).toEqual({ version: api.SCHEMA_VERSION });
-
-    // A v1-style payload (no version field) is treated as v1, not dropped.
-    localStorage.setItem("kiddopaint_meta", JSON.stringify({ foo: "bar" }));
-    const upgraded = api.readMeta();
-    expect(upgraded.foo).toBe("bar");
-    expect(upgraded.version).toBe(1);
-  });
-
   it("picks a supported MIME type or returns empty string", async () => {
     // Force a deterministic codec path.
     const originalMR = global.MediaRecorder;

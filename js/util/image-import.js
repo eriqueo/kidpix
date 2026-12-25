@@ -148,6 +148,7 @@
     var processed = ns._palettePass(staging);
 
     // Single undoable action: snapshot pre-import, then composite.
+    if (display.cancelEffect) display.cancelEffect();
     if (display.saveUndo()) {
       ctx.drawImage(processed, 0, 0);
       if (display.clearTmp) display.clearTmp();

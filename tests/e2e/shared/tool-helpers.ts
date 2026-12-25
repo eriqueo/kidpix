@@ -12,6 +12,10 @@ declare global {
       Tools: any;
       Display: any;
       Colors: any;
+      Sprite: any;
+      ColorMe: any;
+      StampEditor: any;
+      SoundRecording: any;
     };
     fisherYatesArrayShuffle: Function;
   }
@@ -21,15 +25,6 @@ export interface ToolDefinition {
   id: string;
   name: string;
   hasSubtools: boolean;
-  hasMultipleSubtoolSets?: boolean;
-  defaultSubtoolIndices?: number[];
-  alternateSubtoolIndices?: number[];
-}
-
-export interface WackyBrushSubtool {
-  index: number;
-  name: string;
-  expectsErrors: boolean;
 }
 
 /**
@@ -58,6 +53,8 @@ export function setupConsoleErrorMonitoring(page: Page): string[] {
       consoleErrors.push(msg.text());
     }
   });
+  // An uncaught exception is not a console message; without this it goes unseen.
+  page.on("pageerror", (error) => consoleErrors.push(error.message));
   return consoleErrors;
 }
 
@@ -129,32 +126,4 @@ export function assertNoConsoleErrors(
     consoleErrors,
     `Console errors in ${context}: ${consoleErrors.join("; ")}`,
   ).toHaveLength(0);
-}
-
-/**
- * Test tool switching and persistence
- */
-export async function testToolSwitchingPersistence(
-  page: Page,
-  originalToolId: string,
-  alternateToolId: string = "pencil",
-): Promise<void> {
-  // Switch to different tool
-  await selectTool(page, alternateToolId);
-
-  // Switch back to original tool
-  await selectTool(page, originalToolId);
-}
-
-/**
- * Verify canvas elements are present and functional
- */
-export async function verifyCanvasElements(page: Page): Promise<void> {
-  const mainCanvas = page.locator("#kiddopaint");
-  const tmpCanvas = page.locator("#tmpCanvas");
-  const previewCanvas = page.locator("#previewCanvas");
-
-  await expect(mainCanvas).toBeVisible();
-  await expect(tmpCanvas).toBeVisible();
-  await expect(previewCanvas).toBeVisible();
 }

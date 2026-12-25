@@ -19,25 +19,22 @@ level undo.
 | Rotate                            | `Transforms.rotateCW` — 90° per click                   | ✓     |
 | Clear                             | `Transforms.clear` — all cells null                     | ✓     |
 | Undo last action                  | Snapshot per stroke + `undoLastStroke`                  | ✓     |
-| Edits applied to main canvas stamp | Override map + `Stamps.stamp` shim                     | ✓     |
-| Edits survive session reload      | localStorage mirror under `kidpix.stampEditor...v1`     | ✓     |
+| Edits applied to main canvas stamp | Override map + `Overrides.canvasFor()`                 | ✓     |
+| Edits survive session reload      | localStorage mirror under `kidpix.stampEditor...v2`     | ✓     |
 
 ## Smoke flow (paint → edit → stamp → save)
 
 1. Select Stamp tool. The sprites submenu shows + an extra `#editstamp` (✎) button.
 2. Click the ✎ button → modal overlay appears, seeded with current stamp.
 3. Pick a swatch from the palette row; click/drag on grid → cells fill.
-4. Click ⇋ H / ⇵ V / ↻ / Clear — grid transforms; Undo restores the pre-transform state.
-5. Click Save → modal closes; `KiddoPaint.Stamps.overrides[<emoji>]` populated.
-6. Click on the main canvas — stamp renders the edited bitmap (the shim intercepts
-   the call inside `KiddoPaint.Stamps.stamp` and returns the override canvas).
+4. Tap the mirror, turn, clear or undo picture buttons — Undo restores the last step.
+   "Put the first picture back" restores the original stamp.
+5. Tap Save ✓ → the editor closes and the stamp's button shows the new picture.
+6. Tap the main canvas — the edited stamp is placed.
 7. Reload → in-session edit survives via localStorage.
 
-This flow was traced by reading the wired entry points (`#stamp` button →
-sprites submenu → `#editstamp` injection in `editor-modal.js` → `Modal.open()`
-→ `Overrides.setFromGrid()` → `Stamps.stamp()` shim). Unit tests (22 across
-3 files) lock the load/save/transform invariants. The headed browser smoke
-test is left to the reviewer per the bounded scope of this build.
+`tests/e2e/stamps.spec.ts` runs this flow in a browser. Unit tests cover the
+load, save and transform rules.
 
 ## Ambiguities resolved
 

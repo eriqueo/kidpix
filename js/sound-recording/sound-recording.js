@@ -21,41 +21,22 @@
   } catch (e) {}
 
   var MAX_MS = 30000; // bounded recording length
-  var SCHEMA_VERSION = 2;
-  var META_KEY = "kiddopaint_meta";
   var DRAWING_ID_KEY = "kiddopaint_drawing_id";
 
   // Stable drawing id (one slot — the in-progress drawing). A UUID-ish suffices.
+  function newDrawingId() {
+    return "d-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
   function getDrawingId() {
     try {
       var id = localStorage.getItem(DRAWING_ID_KEY);
       if (id) return id;
-      id = "d-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      id = newDrawingId();
       localStorage.setItem(DRAWING_ID_KEY, id);
       return id;
     } catch (e) {
       return "d-fallback";
     }
-  }
-
-  function readMeta() {
-    try {
-      var raw = localStorage.getItem(META_KEY);
-      if (!raw) return { version: SCHEMA_VERSION };
-      var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return { version: SCHEMA_VERSION };
-      // Backward-compat: pre-feature saves have no meta. Treat as v1, upgrade in place.
-      if (!parsed.version) parsed.version = 1;
-      return parsed;
-    } catch (e) {
-      return { version: SCHEMA_VERSION };
-    }
-  }
-  function writeMeta(meta) {
-    try {
-      meta.version = SCHEMA_VERSION;
-      localStorage.setItem(META_KEY, JSON.stringify(meta));
-    } catch (e) {}
   }
 
   // ---- IndexedDB store (keyed by drawing id) --------------------------
@@ -117,11 +98,27 @@
     });
   }
 
-  function deleteSound(id) {
+  // Its drawing is off the canvas now: start the week it waits for an Undo.
+  function setSoundAside(id) {
+    getSound(id).then(function (sound) {
+      if (sound) return putSound(id, sound.blob, sound.mime);
+    }).catch(function () {});
+  }
+
+  // Boot cleanup. Undo in another open tab can still bring a recent sound back, so only
+  // long-abandoned ones go.
+  var ABANDONED_MS = 7 * 24 * 60 * 60 * 1000;
+  function deleteAbandonedSounds(currentId) {
     return openDb().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).delete(id);
+        var store = tx.objectStore(STORE);
+        store.getAll().onsuccess = function (ev) {
+          ev.target.result.forEach(function (sound) {
+            var abandoned = Date.now() - sound.savedAt > ABANDONED_MS;
+            if (abandoned && sound.id !== currentId) store.delete(sound.id);
+          });
+        };
         tx.oncomplete = function () { db.close(); resolve(); };
         tx.onerror = function () { db.close(); resolve(); };
       });
@@ -404,6 +401,26 @@
     setTimeout(function () { btn.style.boxShadow = prev; }, ms || 250);
   }
 
+  // Pressing it is the same as pressing the toolbar microphone a second time.
+  function ensureStopButton() {
+    var stop = document.getElementById("kp-recording-stop");
+    var stage = document.getElementById("canvas-stage");
+    if (stop || !stage) return stop;
+    stop = document.createElement("button");
+    stop.id = "kp-recording-stop";
+    stop.type = "button";
+    stop.title = "Stop Recording";
+    stop.setAttribute("aria-label", "Stop Recording");
+    stop.hidden = true;
+    stop.addEventListener("click", function () {
+      document
+        .getElementById("record-sound")
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    });
+    stage.appendChild(stop);
+    return stop;
+  }
+
   function setRecording(btn, on) {
     if (!btn) return;
     if (on) {
@@ -413,6 +430,8 @@
       btn.classList.remove("kp-recording");
       btn.style.boxShadow = "";
     }
+    var stop = ensureStopButton();
+    if (stop) stop.hidden = !on;
   }
 
   function showStatus(msg) {
@@ -430,14 +449,31 @@
     recorder: new Recorder(),
     player: new Player(),
     busy: false, // guards double-tap / concurrent record+play
-    hasSound: false,
     drawingId: getDrawingId(),
   };
 
+  // The stored sound itself is the only record that a drawing has one.
   function refreshBadge() {
-    var meta = readMeta();
-    state.hasSound = !!(meta.sound && meta.sound.drawingId === state.drawingId);
-    setBadgeVisible(state.hasSound);
+    var id = state.drawingId;
+    return getSound(id)
+      .catch(function () { return null; })
+      .then(function (sound) {
+        if (id === state.drawingId) setBadgeVisible(!!sound);
+      });
+  }
+
+  // The saved picture must name this tab's drawing, whichever tab saved last.
+  function rememberDrawing() {
+    try { localStorage.setItem(DRAWING_ID_KEY, state.drawingId); } catch (e) {}
+  }
+
+  function showDrawing(id) {
+    setSoundAside(state.drawingId);
+    state.drawingId = id;
+    state.recorder.cancel();
+    setRecording(document.getElementById("record-sound"), false);
+    state.player.stop();
+    refreshBadge();
   }
 
   function attachHandlers(buttons) {
@@ -457,14 +493,8 @@
         }
         await putSound(id, result.blob, result.mime);
         if (id !== state.drawingId) return;
-        var meta = readMeta();
-        meta.sound = {
-          drawingId: id,
-          mime: result.mime,
-          durationMs: null,
-          savedAt: Date.now(),
-        };
-        writeMeta(meta);
+        KiddoPaint.Display.saveToLocalStorage();
+        KiddoPaint.Display.flushPersist();
         refreshBadge();
         flashButton(rec, "#5cd16a", 400);
         showStatus("Sound recorded.");
@@ -555,18 +585,16 @@
     var orig = KiddoPaint.Display.clearAll;
     KiddoPaint.Display.clearAll = function () {
       orig.apply(this, arguments);
-      // New blank drawing -> new id, and drop any prior sound.
-      try { localStorage.removeItem(DRAWING_ID_KEY); } catch (e) {}
-      var oldId = state.drawingId;
-      state.drawingId = getDrawingId();
-      var meta = readMeta();
-      if (meta.sound) { delete meta.sound; writeMeta(meta); }
-      deleteSound(oldId);
-      state.recorder.cancel();
-      setRecording(document.getElementById("record-sound"), false);
-      state.player.stop();
-      refreshBadge();
+      // A new blank drawing. Undoing the clear brings the old one and its sound back.
+      showDrawing(newDrawingId());
+      // During an effect the blank picture is saved when the effect ends.
+      if (!KiddoPaint.Display.effect) rememberDrawing();
     };
+    KiddoPaint.Display.currentDrawingId = function () { return state.drawingId; };
+    KiddoPaint.Display.onDrawingRestored = function (id) {
+      if (id && id !== state.drawingId) showDrawing(id);
+    };
+    KiddoPaint.Display.onDrawingSaved = rememberDrawing;
     KiddoPaint.Display._soundRecWrapped = true;
   }
 
@@ -588,6 +616,7 @@
     attachHandlers(buttons);
     wrapClearAll();
     refreshBadge();
+    deleteAbandonedSounds(state.drawingId).catch(function () {});
 
     window.addEventListener("pagehide", cleanupAll);
     window.addEventListener("beforeunload", cleanupAll);
@@ -607,9 +636,6 @@
   window.KiddoPaint.SoundRecording = {
     _state: state,
     pickMimeType: pickMimeType,
-    readMeta: readMeta,
-    writeMeta: writeMeta,
     MAX_MS: MAX_MS,
-    SCHEMA_VERSION: SCHEMA_VERSION,
   };
 })();

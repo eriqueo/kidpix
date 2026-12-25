@@ -76,6 +76,15 @@ KiddoPaint.Tools.Toolbox.Astroid = function () {
   };
 
   this.mouseup = function (ev) {
+    // Three taps set the three corners. A child who drags instead has drawn the
+    // first side, so the place they let go is the second corner.
+    if (
+      tool.points.length == 1 &&
+      Math.hypot(ev._x - tool.points[0].x, ev._y - tool.points[0].y) > 20
+    ) {
+      tool.points.push({ x: ev._x, y: ev._y });
+      return;
+    }
     if (tool.points.length == 3) {
       KiddoPaint.Sounds.xyEnd();
       KiddoPaint.Display.clearTmp();

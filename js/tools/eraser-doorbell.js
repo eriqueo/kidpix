@@ -37,6 +37,12 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
   };
 
   this.animate = function (ev) {
+    var effect = { stopped: false, intervalID: null };
+    var started = KiddoPaint.Display.beginEffect(() => {
+      effect.stopped = true;
+      clearInterval(effect.intervalID);
+    });
+    if (!started) return;
     var iter = 1;
     var right = flattenImage(tool.rightside);
     var left = flattenImage(tool.leftside);
@@ -52,6 +58,7 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
     image.src = KiddoPaint.Tools.EraserHiddenPicture.hiddenPictures.random();
     image.crossOrigin = "anonymous";
     image.onload = function () {
+      if (effect.stopped) return;
       var wrh = image.width / image.height;
       var newWidth = KiddoPaint.Display.canvas.width;
       var newHeight = newWidth / wrh;
@@ -90,6 +97,7 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
       const cimage = new Image();
       cimage.src = tool.centerGraphic.random();
       cimage.onload = function () {
+        if (effect.stopped) return;
         const cxOffset = KiddoPaint.Display.canvas.width / 2 - cimage.width;
         const cyOffset = KiddoPaint.Display.canvas.height / 2 - cimage.height;
         KiddoPaint.Display.bnimContext.drawImage(
@@ -108,11 +116,14 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
       KiddoPaint.Display.main_canvas.width / 2,
       0,
     );
-    KiddoPaint.Display.clearAll();
+    // Only the canvas: the drawing itself is not given up until the doors have opened.
+    KiddoPaint.Display.clearTmp();
+    KiddoPaint.Display.clearMain();
 
     KiddoPaint.Sounds.Library.pplaySingle("doordingdong").then(() => {
+      if (effect.stopped) return;
       KiddoPaint.Sounds.Library.playSingle("doorcreak"); // estimated duration: 2.153560 sec
-      var intervalID = setInterval(drawSlideOut, 20); // 20ms frames
+      effect.intervalID = setInterval(drawSlideOut, 20); // 20ms frames
       drawSlideOut();
 
       function drawSlideOut() {
@@ -128,15 +139,15 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
         );
         iter++;
         if (iter > totalIter) {
-          clearInterval(intervalID);
+          clearInterval(effect.intervalID);
           KiddoPaint.Display.clearAnim();
-          tool.animatenext(ev);
+          tool.animatenext(effect);
         }
       }
     });
   };
 
-  this.animatenext = function (ev) {
+  this.animatenext = function (effect) {
     KiddoPaint.Sounds.Library.playSingle("doorwow"); // estimated duration: 1.337959 sec
 
     var iter = 1;
@@ -163,7 +174,7 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
 
     KiddoPaint.Display.clearBnim();
 
-    var intervalID = setInterval(drawSlideOut, 20); // 20ms frames
+    effect.intervalID = setInterval(drawSlideOut, 20); // 20ms frames
     drawSlideOut();
 
     function drawSlideOut() {
@@ -179,8 +190,10 @@ KiddoPaint.Tools.Toolbox.Doorbell = function () {
       );
       iter++;
       if (iter > totalIter) {
-        clearInterval(intervalID);
+        clearInterval(effect.intervalID);
         KiddoPaint.Display.clearAnim();
+        KiddoPaint.Display.clearAll();
+        KiddoPaint.Display.endEffect();
       }
     }
   };

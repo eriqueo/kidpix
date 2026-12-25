@@ -90,6 +90,50 @@ KiddoPaint.Sprite.prevPage = function () {
   }
 };
 
+// The picture stamp in the child's hand: { key, original } where `original` is the
+// untouched 32px drawing. The Stamp Editor reads it and saves edits under `key`.
+// Null while the chosen stamp is still loading.
+KiddoPaint.Sprite.selected = null;
+// Key of the stamp whose sheet is still loading; picking another tool clears it.
+KiddoPaint.Sprite.selecting = null;
+
+KiddoPaint.Sprite.keyFor = function (sheet, row, col) {
+  return sheet + "#" + row + "," + col;
+};
+
+// Hold the selected stamp, drawn the child's way if they have edited it.
+KiddoPaint.Sprite.useSelected = function () {
+  const { key, original } = KiddoPaint.Sprite.selected;
+  const edited = KiddoPaint.StampEditor?.Overrides?.canvasFor(key);
+  const placer = KiddoPaint.Tools.SpritePlacer;
+  placer.image = scaleImageDataCanvasAPIPixelated(edited || original, 2);
+  placer.soundBefore = function () {
+    KiddoPaint.Sounds.stamp();
+  };
+  placer.soundDuring = function () {};
+  KiddoPaint.Current.tool = placer;
+};
+
+KiddoPaint.Sprite.select = function (sheet, row, col) {
+  const key = KiddoPaint.Sprite.keyFor(sheet, row, col);
+  const img = new Image();
+  KiddoPaint.Sprite.selecting = key;
+  // Until it arrives a tap does nothing, rather than using the tool before it.
+  KiddoPaint.Sprite.selected = null;
+  KiddoPaint.Current.tool = { mouseup: function () {} };
+  img.onload = function () {
+    // The sheet can arrive late, after the child has moved on.
+    if (KiddoPaint.Sprite.selecting !== key) return;
+    KiddoPaint.Sprite.selecting = null;
+    KiddoPaint.Sprite.selected = {
+      key: key,
+      original: extractSprite(img, 32, col, row, 0),
+    };
+    KiddoPaint.Sprite.useSelected();
+  };
+  img.src = sheet;
+};
+
 /**
  * Search all stamps across all sheets for matching names
  * @param {string} searchTerm - Search term to match against stamp names
@@ -148,22 +192,8 @@ window.init_sprites_submenu = function init_sprites_submenu(searchTerm) {
         spriteSheet: result.sheet,
         spriteRow: result.row,
         spriteCol: result.col,
-        handler: function (e) {
-          var img = new Image();
-          img.src = result.sheet;
-          img.crossOrigin = "anonymous";
-          img.onload = function () {
-            KiddoPaint.Tools.SpritePlacer.image =
-              scaleImageDataCanvasAPIPixelated(
-                extractSprite(img, 32, result.col, result.row, 0),
-                2,
-              );
-            KiddoPaint.Tools.SpritePlacer.soundBefore = function () {
-              KiddoPaint.Sounds.stamp();
-            };
-            KiddoPaint.Tools.SpritePlacer.soundDuring = function () {};
-            KiddoPaint.Current.tool = KiddoPaint.Tools.SpritePlacer;
-          };
+        handler: function () {
+          KiddoPaint.Sprite.select(result.sheet, result.row, result.col);
         },
       };
 
@@ -192,22 +222,8 @@ window.init_sprites_submenu = function init_sprites_submenu(searchTerm) {
       spriteSheet: sheet,
       spriteRow: row,
       spriteCol: j,
-      handler: function (e) {
-        var img = new Image();
-        img.src = sheet;
-        img.crossOrigin = "anonymous";
-        img.onload = function () {
-          KiddoPaint.Tools.SpritePlacer.image =
-            scaleImageDataCanvasAPIPixelated(
-              extractSprite(img, 32, j, row, 0),
-              2,
-            );
-          KiddoPaint.Tools.SpritePlacer.soundBefore = function () {
-            KiddoPaint.Sounds.stamp();
-          };
-          KiddoPaint.Tools.SpritePlacer.soundDuring = function () {};
-          KiddoPaint.Current.tool = KiddoPaint.Tools.SpritePlacer;
-        };
+      handler: function () {
+        KiddoPaint.Sprite.select(sheet, row, j);
       },
     };
 

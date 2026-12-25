@@ -48,6 +48,9 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     var ch = display.main_canvas.height;
     var prev = KiddoPaint.ColorMe.currentPage;
 
+    // A running eraser effect puts its picture back first, so that is what we keep.
+    display.cancelEffect();
+
     // Preserve the coloring on the page we're leaving before we overwrite main.
     if (prev && prev !== pageMeta) {
       snapshotPage(prev);
@@ -90,6 +93,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
       sctx.drawImage(img, dx, dy, dw, dh);
 
       // Single undoable action: snapshot pre-load main, then composite the page.
+      display.cancelEffect();
       if (display.saveUndo()) {
         display.main_context.drawImage(staging, 0, 0);
         if (display.clearTmp) display.clearTmp();

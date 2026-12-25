@@ -5,40 +5,30 @@ import {
   selectTool,
   getSubtools,
   selectSubtool,
-  testCanvasClick,
-  testCanvasDrag,
   assertNoConsoleErrors,
-  testToolSwitchingPersistence,
 } from "./shared/tool-helpers";
-import { getToolDefinition } from "./shared/test-fixtures";
 
 const TOOL_ID = "pencil";
-const toolDef = getToolDefinition(TOOL_ID)!;
 
 test.describe("Pencil Tool Tests", () => {
   test.beforeEach(async ({ page }) => {
     await initializeKidPix(page);
   });
 
-  test.skip("basic tool selection and highlighting", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-
-    await selectTool(page, TOOL_ID);
-
-    // Verify subtools appear
-    const subtoolButtons = await getSubtools(page);
-
-    // Verify default subtools are highlighted (size 3, solid texture)
-    if (toolDef.defaultSubtoolIndices) {
-      for (const index of toolDef.defaultSubtoolIndices) {
-        await expect(subtoolButtons.nth(index)).toHaveCSS(
-          "border-color",
-          "rgb(255, 0, 0)",
-        );
-      }
+  test("twenty quick taps each leave a dot", async ({ page }) => {
+    const canvas = page.locator("#tmpCanvas");
+    const box = (await canvas.boundingBox())!;
+    expect(box.width).toBeGreaterThan(600);
+    expect(box.height).toBeGreaterThan(300);
+    const main = () =>
+      page.evaluate(() => window.KiddoPaint.Display.main_canvas.toDataURL());
+    let before = await main();
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.click(box.x + 40 + i * 25, box.y + box.height / 2);
+      const after = await main();
+      expect(after).not.toBe(before);
+      before = after;
     }
-
-    assertNoConsoleErrors(consoleErrors, "tool selection");
   });
 
   test("multi-selection support (size + texture)", async ({ page }) => {
@@ -86,82 +76,5 @@ test.describe("Pencil Tool Tests", () => {
     );
 
     assertNoConsoleErrors(consoleErrors, "multi-selection");
-  });
-
-  test("canvas interaction without console errors", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-
-    await selectTool(page, TOOL_ID);
-
-    // Test canvas click
-    await testCanvasClick(page);
-    assertNoConsoleErrors(consoleErrors, "canvas click");
-
-    // Test canvas drag
-    await testCanvasDrag(page);
-    assertNoConsoleErrors(consoleErrors, "canvas drag");
-  });
-
-  test.skip("tool persistence after switching", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-
-    await selectTool(page, TOOL_ID);
-
-    // Select alternate subtools
-    if (toolDef.alternateSubtoolIndices) {
-      for (const index of toolDef.alternateSubtoolIndices) {
-        await selectSubtool(page, index);
-      }
-    }
-
-    // Switch away and back
-    await testToolSwitchingPersistence(page, TOOL_ID, "line");
-
-    // Verify alternate selections are still active
-    const subtoolButtons = await getSubtools(page);
-    if (toolDef.alternateSubtoolIndices) {
-      for (const index of toolDef.alternateSubtoolIndices) {
-        await expect(subtoolButtons.nth(index)).toHaveCSS(
-          "border-color",
-          "rgb(255, 0, 0)",
-        );
-      }
-    }
-
-    assertNoConsoleErrors(consoleErrors, "tool persistence");
-  });
-
-  test("comprehensive workflow test", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-
-    // Select tool
-    await selectTool(page, TOOL_ID);
-
-    // Test different size and texture combinations
-    const subtoolButtons = await getSubtools(page);
-    const subtoolCount = await subtoolButtons.count();
-
-    // Test first few sizes (if available)
-    const sizeTests = Math.min(4, subtoolCount);
-    for (let i = 0; i < sizeTests; i++) {
-      await selectSubtool(page, i);
-      await testCanvasClick(page, { x: 100 + i * 50, y: 100 });
-    }
-
-    // Test different textures (typically start around index 7)
-    if (subtoolCount > 7) {
-      const textureStart = 7;
-      const textureTests = Math.min(3, subtoolCount - textureStart);
-      for (let i = 0; i < textureTests; i++) {
-        await selectSubtool(page, textureStart + i);
-        await testCanvasDrag(
-          page,
-          { x: 100 + i * 50, y: 200 },
-          { x: 150 + i * 50, y: 250 },
-        );
-      }
-    }
-
-    assertNoConsoleErrors(consoleErrors, "comprehensive workflow");
   });
 });

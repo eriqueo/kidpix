@@ -16,11 +16,11 @@ KiddoPaint.Tools.Toolbox.Tnt = function () {
   };
 
   this.animate = function (ev) {
-    KiddoPaint.Display.saveUndo();
-    KiddoPaint.Display.pauseUndo();
+    var intervalID = null;
+    if (!KiddoPaint.Display.beginEffect(() => clearInterval(intervalID))) return;
 
     var iter = 1;
-    var intervalID = setInterval(drawBomb, 175); // Will alert every second.
+    intervalID = setInterval(drawBomb, 175);
     KiddoPaint.Sounds.explosion();
     drawBomb();
 
@@ -35,11 +35,11 @@ KiddoPaint.Tools.Toolbox.Tnt = function () {
       if (iter > 15) {
         clearInterval(intervalID); // Will clear the timer.
         KiddoPaint.Display.clearAll();
-        KiddoPaint.Display.resumeUndo();
+        KiddoPaint.Display.endEffect();
       } else if (KiddoPaint.Current.modifiedMeta) {
         // hidden feature to block completion
         clearInterval(intervalID); // Will clear the timer.
-        KiddoPaint.Display.resumeUndo(); // Already saved to main above in previous frames, so no need here
+        KiddoPaint.Display.endEffect(); // Already saved to main above in previous frames, so no need here
       }
     }
   };
