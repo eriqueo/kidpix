@@ -484,6 +484,8 @@ function init_listeners(canvas) {
     false,
   );
 
+  init_clumsy_presses();
+
   // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
   canvas.addEventListener("mouseleave", function () {
     finish_stroke(true);
@@ -630,7 +632,7 @@ function init_listeners(canvas) {
       KiddoPaint.Sounds.mainmenu();
       KiddoPaint.Sounds.oops();
       finish_stroke();
-      KiddoPaint.Display.undo();
+      undo();
     }
   };
 
@@ -988,7 +990,7 @@ function init_tool_bar() {
   document.getElementById("undo").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
     KiddoPaint.Sounds.oops();
-    KiddoPaint.Display.undo(); // holding opt makes undo button not work; remove modifier
+    undo(); // holding opt makes undo button not work; remove modifier
   });
   document.getElementById("redo").addEventListener("mousedown", function () {
     KiddoPaint.Sounds.mainmenu();
@@ -1175,6 +1177,128 @@ function init_text_subtoolbar() {
 // tool gets every event until mouseup, whatever Current.tool becomes in between.
 var stroke = null;
 
+// The browser only counts a press as a tap if the finger holds still and is the only one
+// on the glass. A small child's finger rolls, and the other hand rests on the picture, so
+// buttons seemed dead. If a finger comes up on the button it went down on, press it.
+function init_clumsy_presses() {
+  var presses = new Map(); // finger -> where it went down on which button
+  document.addEventListener(
+    "touchstart",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        var button = touch.target.closest?.("button");
+        if (button) {
+          presses.set(touch.identifier, {
+            button: button,
+            touch: touch,
+            at: button.getBoundingClientRect(),
+          });
+        } else presses.delete(touch.identifier);
+      });
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    "touchend",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        var press = presses.get(touch.identifier);
+        presses.delete(touch.identifier);
+        if (!press) return;
+        // The button moved with the finger: that was scrolling, not pressing.
+        var now = press.button.getBoundingClientRect();
+        if (now.top !== press.at.top || now.left !== press.at.left) return;
+        var rolled = Math.hypot(
+          touch.clientX - press.touch.clientX,
+          touch.clientY - press.touch.clientY,
+        );
+        if (rolled < 10 && e.touches.length === 0) return; // an ordinary tap
+        var under = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (!press.button.contains(under)) return;
+        // Stop the browser pressing it a second time.
+        if (e.cancelable) e.preventDefault();
+        ["mousedown", "mouseup", "click"].forEach(function (type) {
+          press.button.dispatchEvent(
+            new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: touch.clientX,
+              clientY: touch.clientY,
+            }),
+          );
+        });
+      });
+    },
+    { capture: true, passive: false },
+  );
+  document.addEventListener(
+    "touchcancel",
+    function (e) {
+      Array.from(e.changedTouches).forEach(function (touch) {
+        presses.delete(touch.identifier);
+      });
+    },
+    true,
+  );
+}
+
+// Tools that draw along the way the finger moves, so a tap held still drew nothing at all.
+function draws_by_dragging(tool) {
+  var T = KiddoPaint.Tools;
+  return (
+    [
+      T.Line,
+      T.Starburst,
+      T.Rectangle,
+      T.Oval,
+      T.Scribble,
+      T.Contours,
+      T.Pines,
+      T.Kaleidoscope,
+      T.Inverter,
+      T.Looper,
+      T.EraserHiddenPicture,
+      T.MixerSnowflakes,
+      T.MixerWrapAround,
+      T.MixerZoomIn,
+    ].includes(tool) ||
+    (tool === T.WholeCanvasEffect && tool.effect === JumbleFx.SWIRL)
+  );
+}
+
+// Give such a tool a small wiggle under the fingertip. Returns where it ended.
+function wiggle(tool, ev) {
+  var end;
+  // Always toward the middle, so a tap at the edge has room.
+  var right = ev._x < KiddoPaint.Display.canvas.width / 2 ? 1 : -1;
+  var down = ev._y < KiddoPaint.Display.canvas.height / 2 ? 1 : -1;
+  [
+    [12, -8],
+    [-10, 10],
+    [36, 24],
+  ].forEach(function (step) {
+    end = {
+      _x: Math.max(0, ev._x + step[0] * right),
+      _y: Math.max(0, ev._y + step[1] * down),
+    };
+    tool.mousemove(end);
+  });
+  KiddoPaint.Display.clearPreview();
+  return end;
+}
+
+// A half-made XY to XY shape is the last thing the child did, and it isn't in the
+// saved history yet; take that away before touching the picture underneath.
+function undo() {
+  var xy = KiddoPaint.Tools.Astroid;
+  if (KiddoPaint.Current.tool === xy && xy.points.length) {
+    xy.points = [];
+    KiddoPaint.Display.clearTmp();
+    return;
+  }
+  KiddoPaint.Display.undo();
+}
+
 // End the press for the child. `released` means the pointer really left; otherwise nobody
 // chose to let go, and a tool whose release wipes the picture has `giveUp` for that.
 function finish_stroke(released) {
@@ -1234,17 +1358,20 @@ function ev_canvas(ev) {
 
   if (ev.type === "mousedown") {
     finish_stroke();
-    stroke = { tool: KiddoPaint.Current.tool, ev: ev };
+    stroke = { tool: KiddoPaint.Current.tool, start: ev, ev: ev, moved: false };
   }
   var tool = stroke ? stroke.tool : KiddoPaint.Current.tool;
+  var tapped = false;
   if (ev.type === "mouseup") {
+    tapped = stroke && !stroke.moved;
     stroke = null;
   } else if (stroke) {
+    if (distanceBetween(stroke.start, ev) > 4) stroke.moved = true;
     stroke.ev = ev;
   }
   var func = tool[ev.type];
   if (func) {
-    func(ev);
+    func(tapped && draws_by_dragging(tool) ? wiggle(tool, ev) : ev);
   }
 
   // common ev processing
