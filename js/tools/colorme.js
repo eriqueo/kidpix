@@ -144,6 +144,34 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     img.src = pageMeta.url;
   };
 
+  // Fill at the tap, or, when it landed on an outline or in the few gray pixels along
+  // one, the nearest real area: a small finger can't aim between lines.
+  function fillNear(data, w, h, x, y, color) {
+    var here = (y * w + x) * 4;
+    var already =
+      data[here] === color.r &&
+      data[here + 1] === color.g &&
+      data[here + 2] === color.b;
+    if (already) return null;
+    var speck = null;
+    for (var reach = 0; reach <= 16; reach += 4) {
+      for (var turn = 0; turn < (reach ? 8 : 1); turn++) {
+        var work = new Uint8ClampedArray(data);
+        var filled = KiddoPaint.ColorMe.floodFill(
+          work,
+          w,
+          h,
+          x + Math.round(reach * Math.cos((turn * Math.PI) / 4)),
+          y + Math.round(reach * Math.sin((turn * Math.PI) / 4)),
+          color,
+        );
+        if (filled && filled.touched >= 50) return work;
+        if (filled && !speck) speck = work;
+      }
+    }
+    return speck;
+  }
+
   // Paint-bucket: flood-fill the region under the cursor on the main canvas,
   // bounded by the page's dark lines (which live on main itself now).
   this.mousedown = function (ev) {
@@ -165,13 +193,10 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     // Snapshot main, fill a working copy, then write back only the pixels that
     // changed (so unchanged regions stay untouched in the tmp->main composite).
     var before = KiddoPaint.Display.main_context.getImageData(0, 0, w, h);
-    var work = KiddoPaint.Display.main_context.getImageData(0, 0, w, h);
-
-    var result = KiddoPaint.ColorMe.floodFill(work.data, w, h, x, y, fillColor);
-    if (!result) return; // seed sat on a line / out of bounds — no-op
-
     var bd = before.data;
-    var cd = work.data;
+    var cd = fillNear(bd, w, h, x, y, fillColor);
+    if (!cd) return; // nothing to paint here — no-op
+
     var out = new ImageData(w, h);
     var od = out.data;
     for (var i = 0; i < cd.length; i += 4) {

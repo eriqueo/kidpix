@@ -124,6 +124,54 @@ for (const tool of ["colorme", "paintcan"]) {
   });
 }
 
+test("tapping right on an outline colors the area beside it", async ({ page }) => {
+  await openPage(page, await pageTitle(page));
+  // A spot in the middle of a black line.
+  const spot = await page.evaluate(() => {
+    const { data } = window.KiddoPaint.Display.main_context.getImageData(0, 0, 1300, 650);
+    const dark = (x: number, y: number) => data[(y * 1300 + x) * 4]! < 40;
+    for (let y = 100; y < 550; y++) {
+      for (let x = 100; x < 1200; x++) {
+        if (dark(x, y) && dark(x - 1, y) && dark(x + 1, y) && dark(x, y - 1) && dark(x, y + 1)) {
+          return { x, y };
+        }
+      }
+    }
+    throw new Error("no outline");
+  });
+  const before = await picture(page);
+  const lines = await nearlyBlack(page);
+  await page.evaluate(({ x, y }) => {
+    window.KiddoPaint.Tools.ColorMe.mousedown({ _x: x, _y: y });
+  }, spot);
+  expect(await picture(page)).not.toBe(before);
+  expect(await nearlyBlack(page)).toBe(lines);
+});
+
+test("a coloring page is still a coloring page after a reload", async ({ page }) => {
+  const title = await pageTitle(page);
+  await openPage(page, title);
+  await page.evaluate(() => {
+    window.KiddoPaint.Current.color = "rgb(255, 0, 0)";
+  });
+  await tapCanvas(page, 0.02, 0.02);
+  const lines = await nearlyBlack(page);
+  await page.reload();
+  await page.waitForSelector("#tmpCanvas");
+  await expect.poll(() => nearlyBlack(page)).toBe(lines);
+
+  await page.click("#colorme");
+  await expect(page.locator(option(title))).toHaveCSS("border-color", RED);
+  await page.click("#paintcan");
+  await tapCanvas(page, 0.02, 0.02); // black, the color after a reload
+  expect(Math.abs((await nearlyBlack(page)) - lines)).toBeLessThan(200);
+  // A wiped page is not remembered.
+  await page.evaluate(() => window.KiddoPaint.Display.clearAll());
+  await page.reload();
+  await page.waitForSelector("#tmpCanvas");
+  expect(await page.evaluate(() => window.KiddoPaint.ColorMe.currentPage)).toBeNull();
+});
+
 test("a coloring page cleared by Firecracker comes back when chosen again", async ({ page }) => {
   const title = await pageTitle(page);
   await openPage(page, title);
@@ -332,6 +380,22 @@ test("a photo taken over a coloring page leaves its coloring to come back to", a
 
   await page.click(option(title));
   await expect.poll(() => picture(page)).toBe(colored);
+});
+
+test("clearing the stamp search does not bring up the keyboard", async ({ page, browser }) => {
+  const tablet = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 820, height: 1180 },
+    baseURL: new URL(page.url()).origin,
+  });
+  const kid = await tablet.newPage();
+  await initializeKidPix(kid);
+  await kid.tap("#stamp");
+  await kid.locator("#stamp-search-container input").fill("cat");
+  await kid.tap("#stamp-search-clear");
+  expect(await kid.evaluate(() => document.activeElement?.tagName)).not.toBe("INPUT");
+  await tablet.close();
 });
 
 test("a stamp wiped blank and saved goes back to its first picture", async ({ page }) => {

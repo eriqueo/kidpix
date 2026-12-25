@@ -131,6 +131,7 @@
             // Tie the in-progress page to this saved entry so a second Save
             // overwrites it instead of piling up duplicates.
             current.savedId = id;
+            KiddoPaint.ColorMe.rememberPage();
             if (KiddoPaint.Sounds && KiddoPaint.Sounds.stamp) {
               KiddoPaint.Sounds.stamp();
             }

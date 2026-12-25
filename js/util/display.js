@@ -58,6 +58,7 @@ KiddoPaint.Display.flushPersist = function () {
   if (KiddoPaint.Tools.WholeCanvasEffect?.isDown) return false;
   if (!KiddoPaint.Display._writeCurrentDrawing()) return false;
   KiddoPaint.Display._persistDirty = false;
+  if (KiddoPaint.ColorMe) KiddoPaint.ColorMe.rememberPage();
   if (KiddoPaint.Display.onDrawingSaved) KiddoPaint.Display.onDrawingSaved();
   return true;
 };
