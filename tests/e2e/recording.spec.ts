@@ -43,6 +43,37 @@ test("clearing in one tab does not take the sound off the drawing in another", a
   await expect(page.locator("#kp-sound-badge")).toBeVisible();
 });
 
+test("a sound recorded in one tab shows on the same drawing in another", async ({ page }) => {
+  await initializeKidPix(page);
+  const other = await page.context().newPage();
+  await initializeKidPix(other);
+  await record(page);
+  await other.locator("#tmpCanvas").tap();
+  await other.reload();
+  await expect(other.locator("#kp-sound-badge")).toBeVisible();
+});
+
+test("a sound recorded while the picture is counting down survives a reload", async ({
+  page,
+}) => {
+  await initializeKidPix(page);
+  await page.evaluate(() => {
+    window.KiddoPaint.Current.tool = window.KiddoPaint.Tools.EraserCountDown;
+  });
+  await page.getByRole("button", { name: "Tools" }).tap();
+  await page.locator("#record-sound").tap();
+  const stop = page.locator("#kp-recording-stop");
+  await expect(stop).toBeVisible();
+  await page.locator("#tmpCanvas").tap({ position: { x: 5, y: 5 } });
+  await page.waitForFunction(() => window.KiddoPaint.Display.effect);
+  await page.waitForTimeout(300);
+  await stop.tap();
+  await expect(page.locator("#kp-sound-badge")).toBeVisible();
+  expect(await page.evaluate(() => Boolean(window.KiddoPaint.Display.effect))).toBe(true);
+  await page.reload();
+  await expect(page.locator("#kp-sound-badge")).toBeVisible();
+});
+
 test("a week-old recording survives a second tab right after a clear", async ({ page }) => {
   await initializeKidPix(page);
   await record(page);

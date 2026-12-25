@@ -153,6 +153,21 @@ test("reloading, saving or printing while the letters fall keeps the drawing", a
   await expect.poll(() => picture(page)).toBe(drawing);
 });
 
+test("the system interrupting a touch does not finish the falling letters", async ({ page }) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.click("#eraser");
+  await page.click(option("#$%!*!!"));
+  const p = await canvasPoint(page, 0.5, 0.5);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] });
+  await page.waitForTimeout(100);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await page.waitForTimeout(100);
+  expect(await picture(page)).toBe(drawing);
+  expect(await leftoverLayers(page)).toEqual([]);
+});
+
 test("Export and Print during an explosion use the drawing", async ({ page }) => {
   await initializeKidPix(page);
   const drawing = await drawPicture(page);

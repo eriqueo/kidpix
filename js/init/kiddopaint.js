@@ -462,7 +462,13 @@ function init_listeners(canvas) {
     canvas.dispatchEvent(mouseEvent);
   }
   canvas.addEventListener("touchend", endTouch);
-  canvas.addEventListener("touchcancel", endTouch);
+  // The system took the finger away (a gesture, a call); the child did not let go.
+  canvas.addEventListener("touchcancel", function (e) {
+    e.preventDefault();
+    if (!drawingTouch(e)) return;
+    drawing = false;
+    finish_stroke();
+  });
   canvas.addEventListener(
     "touchmove",
     function (e) {

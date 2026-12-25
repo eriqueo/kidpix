@@ -21,8 +21,6 @@
   } catch (e) {}
 
   var MAX_MS = 30000; // bounded recording length
-  var SCHEMA_VERSION = 2;
-  var META_KEY = "kiddopaint_meta";
   var DRAWING_ID_KEY = "kiddopaint_drawing_id";
 
   // Stable drawing id (one slot — the in-progress drawing). A UUID-ish suffices.
@@ -39,26 +37,6 @@
     } catch (e) {
       return "d-fallback";
     }
-  }
-
-  function readMeta() {
-    try {
-      var raw = localStorage.getItem(META_KEY);
-      if (!raw) return { version: SCHEMA_VERSION };
-      var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return { version: SCHEMA_VERSION };
-      // Backward-compat: pre-feature saves have no meta. Treat as v1, upgrade in place.
-      if (!parsed.version) parsed.version = 1;
-      return parsed;
-    } catch (e) {
-      return { version: SCHEMA_VERSION };
-    }
-  }
-  function writeMeta(meta) {
-    try {
-      meta.version = SCHEMA_VERSION;
-      localStorage.setItem(META_KEY, JSON.stringify(meta));
-    } catch (e) {}
   }
 
   // ---- IndexedDB store (keyed by drawing id) --------------------------
@@ -471,31 +449,26 @@
     recorder: new Recorder(),
     player: new Player(),
     busy: false, // guards double-tap / concurrent record+play
-    hasSound: false,
     drawingId: getDrawingId(),
   };
 
-  // Recordings of the drawings this tab has shown, by drawing id.
-  var sounds = {};
-  var savedSound = readMeta().sound;
-  if (savedSound) sounds[savedSound.drawingId] = savedSound;
-
+  // The stored sound itself is the only record that a drawing has one.
   function refreshBadge() {
-    state.hasSound = !!sounds[state.drawingId];
-    setBadgeVisible(state.hasSound);
+    var id = state.drawingId;
+    return getSound(id)
+      .catch(function () { return null; })
+      .then(function (sound) {
+        if (id === state.drawingId) setBadgeVisible(!!sound);
+      });
   }
 
-  // The saved picture and its sound must name the same drawing, whichever tab wrote last.
+  // The saved picture must name this tab's drawing, whichever tab saved last.
   function rememberDrawing() {
     try { localStorage.setItem(DRAWING_ID_KEY, state.drawingId); } catch (e) {}
-    var meta = readMeta();
-    if (sounds[state.drawingId]) meta.sound = sounds[state.drawingId];
-    else delete meta.sound;
-    writeMeta(meta);
   }
 
   function showDrawing(id) {
-    if (sounds[state.drawingId]) setSoundAside(state.drawingId);
+    setSoundAside(state.drawingId);
     state.drawingId = id;
     state.recorder.cancel();
     setRecording(document.getElementById("record-sound"), false);
@@ -520,12 +493,6 @@
         }
         await putSound(id, result.blob, result.mime);
         if (id !== state.drawingId) return;
-        sounds[id] = {
-          drawingId: id,
-          mime: result.mime,
-          durationMs: null,
-          savedAt: Date.now(),
-        };
         KiddoPaint.Display.saveToLocalStorage();
         KiddoPaint.Display.flushPersist();
         refreshBadge();
@@ -669,9 +636,6 @@
   window.KiddoPaint.SoundRecording = {
     _state: state,
     pickMimeType: pickMimeType,
-    readMeta: readMeta,
-    writeMeta: writeMeta,
     MAX_MS: MAX_MS,
-    SCHEMA_VERSION: SCHEMA_VERSION,
   };
 })();
