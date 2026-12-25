@@ -104,6 +104,10 @@ KiddoPaint.Tools.Toolbox.PaintCan = function () {
     };
 
     var color = color2json(KiddoPaint.Current.color);
+    // Black paint on a coloring page must not swallow its outlines.
+    if (KiddoPaint.ColorMe?.currentPage?.url) {
+      color = KiddoPaint.ColorMe.keepLinesVisible(color);
+    }
 
     if (colorsEqual(color, original_color)) {
       return;

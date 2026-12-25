@@ -3,7 +3,7 @@
  * KiddoPaint namespace so js/tools/colorme.js can call it without import.
  * Loaded after the legacy engine so KiddoPaint already exists.
  */
-import { floodFill, type FillColor } from "../core/colorme/flood-fill";
+import { floodFill, keepLinesVisible, type FillColor } from "../core/colorme/flood-fill";
 import {
   createIndexedDbStore as createSavedStore,
   createMemoryStore as createSavedMemoryStore,
@@ -37,6 +37,7 @@ interface PageMeta {
 interface ColorMeNS {
   pages: PageMeta[];
   floodFill: typeof floodFill;
+  keepLinesVisible: typeof keepLinesVisible;
   // Append a user-uploaded page, persist it, and return it.
   addCustomPage: (meta: PageMeta) => PageMeta;
   // mutable runtime state set by the tool
@@ -145,6 +146,7 @@ const gallery = createColorMeGallery();
 const ns: ColorMeNS = {
   pages,
   floodFill,
+  keepLinesVisible,
   addCustomPage(meta: PageMeta): PageMeta {
     const stored: PageMeta = { ...meta, custom: true };
     ns.pages.push(stored);

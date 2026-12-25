@@ -35,6 +35,27 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     working.set(page, snap);
   }
 
+  // Black or white paint would swallow the outlines or do nothing on white paper, so a
+  // page starts with the first bright color of the palette instead.
+  function pickCheerfulColor() {
+    function range(color) {
+      var c = color2json(color);
+      return { min: Math.min(c.r, c.g, c.b), max: Math.max(c.r, c.g, c.b) };
+    }
+    var now = range(KiddoPaint.Current.color);
+    if (now.max > 80 && now.min < 240) return;
+    var bright = KiddoPaint.Colors.currentPalette().find(function (color) {
+      var c = range(color);
+      return c.max >= 200 && c.max - c.min >= 120;
+    });
+    KiddoPaint.Colors.select(bright || "rgb(255, 0, 0)");
+  }
+
+  function showing(page) {
+    KiddoPaint.ColorMe.currentPage = page;
+    pickCheerfulColor();
+  }
+
   // Load a coloring page onto the main canvas. First visit composites the page's
   // original art (white paper + line art, letterbox-centered); a return visit
   // restores the page's saved snapshot so its coloring is preserved. Either way
@@ -65,7 +86,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
         if (display.clearTmp) display.clearTmp();
         if (display.saveToLocalStorage) display.saveToLocalStorage();
       }
-      KiddoPaint.ColorMe.currentPage = pageMeta;
+      showing(pageMeta);
       if (onLoaded) onLoaded();
       return;
     }
@@ -100,7 +121,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
         if (display.saveToLocalStorage) display.saveToLocalStorage();
       }
 
-      KiddoPaint.ColorMe.currentPage = pageMeta;
+      showing(pageMeta);
       if (onLoaded) onLoaded();
     };
     img.src = pageMeta.url;
@@ -117,12 +138,12 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     KiddoPaint.Sounds.paintcan();
 
     var color = color2json(KiddoPaint.Current.color);
-    var fillColor = {
+    var fillColor = KiddoPaint.ColorMe.keepLinesVisible({
       r: color.r,
       g: color.g,
       b: color.b,
       a: color.a == null ? 255 : color.a,
-    };
+    });
 
     // Snapshot main, fill a working copy, then write back only the pixels that
     // changed (so unchanged regions stay untouched in the tmp->main composite).

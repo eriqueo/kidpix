@@ -656,15 +656,19 @@ function init_listeners(canvas) {
   };
 }
 
+// Make `color` the one in the child's hand, and show it on the big color button.
+KiddoPaint.Colors.select = function (color) {
+  KiddoPaint.Current.color = color;
+  document.getElementById("currentColor").style = "background-color:" + color;
+};
+
 function colorSelect(e) {
   KiddoPaint.Sounds.submenucolor();
   var src = e.srcElement || e.target;
   var colorId = src.id;
   var colorSelected = KiddoPaint.Colors.currentPalette()[colorId];
   if (e.which == 1) {
-    KiddoPaint.Current.color = colorSelected;
-    document.getElementById("currentColor").style =
-      "background-color:" + colorSelected;
+    KiddoPaint.Colors.select(colorSelected);
   } else if (e.which == 3) {
     KiddoPaint.Current.altColor = colorSelected;
   } else if (e.which == 2) {
