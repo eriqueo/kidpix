@@ -106,6 +106,7 @@ window.init_kiddo_paint = function init_kiddo_paint() {
 
     init_kiddo_defaults();
     init_listeners(tmpCanvas);
+    KiddoPaint.Movie.init();
     init_tool_bar();
     init_subtool_bars();
     init_color_selector();

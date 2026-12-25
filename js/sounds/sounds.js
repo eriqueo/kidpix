@@ -24,6 +24,7 @@ KiddoPaint.Sounds.Library.configureAudioSession();
 // are consumed so Safari never leaves an unhandled rejection behind.
 KiddoPaint.Sounds.Library.safePlay = function (audio) {
   if (!audio) return Promise.resolve(false);
+  if (KiddoPaint.Movie) KiddoPaint.Movie.heard(audio);
   var priming = KiddoPaint.Sounds.Library._priming.get(audio);
   if (priming) {
     return priming.then(function () {

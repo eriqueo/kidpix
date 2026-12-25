@@ -297,6 +297,7 @@ KiddoPaint.Display.saveToLocalStorage = function () {
   // Explicit replacements (such as Open or Clear) win over the startup image.
   KiddoPaint.Display.restoringDrawing = false;
   KiddoPaint.Display._persistDirty = true;
+  if (KiddoPaint.Movie) KiddoPaint.Movie.changed();
   if (KiddoPaint.Display._persistTimer !== null) {
     clearTimeout(KiddoPaint.Display._persistTimer);
   }
