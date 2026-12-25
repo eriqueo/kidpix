@@ -129,6 +129,69 @@ test("saving during an explosion saves the drawing, not the explosion", async ({
   expect(file.canvas.png).toBe(drawing);
 });
 
+test("reloading, saving or printing while the letters fall keeps the drawing", async ({
+  page,
+}) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.evaluate(() => window.KiddoPaint.Display.saveToLocalStorage());
+  await page.click("#eraser");
+  await page.click(option("#$%!*!!"));
+  const p = await canvasPoint(page, 0.5, 0.5);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  expect(await picture(page)).toBe(drawing);
+  expect(await leftoverLayers(page)).toEqual([]);
+  await page.mouse.up();
+
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.reload();
+  await page.waitForSelector("#tmpCanvas");
+  await expect.poll(() => picture(page)).toBe(drawing);
+});
+
+test("Export and Print during an explosion use the drawing", async ({ page }) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  const explode = async () => {
+    await page.click("#eraser");
+    await page.click(option("Firecracker"));
+    await tapCanvas(page, 0.5, 0.5);
+    await page.waitForFunction(() => window.KiddoPaint.Display.effect);
+    await page.waitForTimeout(400);
+    expect(await picture(page)).not.toBe(drawing);
+  };
+  await explode();
+  const download = page.waitForEvent("download");
+  await page.click("#export-png-btn");
+  await download;
+  expect(await picture(page)).toBe(drawing);
+  await explode();
+  // Chromium sends this for its own Print command and for window.print().
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  expect(await picture(page)).toBe(drawing);
+});
+
+test("while a stamp loads, tapping does not use the tool before it", async ({ page }) => {
+  await initializeKidPix(page);
+  const drawing = await drawPicture(page);
+  await page.click("#eraser");
+  await page.click(option("Slip-Sliding Away"));
+  await page.evaluate(() => {
+    const K = window.KiddoPaint;
+    const real = window.Image;
+    (window as any).Image = class {}; // a sheet that never arrives
+    K.Sprite.select(K.Sprite.sheets[0], 0, 5);
+    window.Image = real;
+  });
+  await tapCanvas(page, 0.5, 0.5);
+  expect(await page.evaluate(() => window.KiddoPaint.Display.effect)).toBeNull();
+  expect(await picture(page)).toBe(drawing);
+});
+
 test("choosing a coloring page during an explosion keeps the page being left", async ({
   page,
 }) => {
@@ -148,6 +211,15 @@ test("choosing a coloring page during an explosion keeps the page being left", a
   await pages.nth(1).click();
   await expect.poll(() => picture(page)).not.toBe(colored);
   await page.waitForFunction(() => !window.KiddoPaint.Display.effect);
+  const second = await picture(page);
+  await pages.nth(0).click();
+  await expect.poll(() => picture(page)).toBe(colored);
+
+  // Undo shows the second page again, so that is the one kept when leaving for a third.
+  await page.click("#undo");
+  expect(await picture(page)).toBe(second);
+  await pages.nth(2).click();
+  await expect.poll(() => picture(page)).not.toBe(second);
   await pages.nth(0).click();
   await expect.poll(() => picture(page)).toBe(colored);
 });
@@ -174,8 +246,9 @@ test("mixers cannot freeze the app on a device without WebGL", async ({ page }) 
   expect(crashes).toEqual([]);
 
   const drawing = await drawPicture(page);
-  await page.click("#pencil");
-  await tapCanvas(page, 0.8, 0.8);
+  await page.click(option("Invert"));
+  await tapCanvas(page, 0.5, 0.5);
+  await page.waitForFunction(() => !window.KiddoPaint.Display.effect);
   expect(await picture(page)).not.toBe(drawing);
 });
 
@@ -219,6 +292,10 @@ test("rolling the wheel while pressing a stamp stamps once", async ({ page }) =>
 test("a reload with the finger still down keeps the line drawn so far", async ({ page }) => {
   await initializeKidPix(page);
   await drawPicture(page);
+  await page.evaluate(() => {
+    window.KiddoPaint.Display.saveToLocalStorage();
+    window.KiddoPaint.Display.flushPersist();
+  });
   await page.click("#pencil");
   const p = await canvasPoint(page, 0.7, 0.7);
   await page.mouse.move(p.x, p.y);
@@ -231,7 +308,8 @@ test("a reload with the finger still down keeps the line drawn so far", async ({
       const { data } = window.KiddoPaint.Display.main_context.getImageData(900, 440, 120, 30);
       return data.some((value: number, i: number) => i % 4 < 3 && value < 128);
     });
-  await expect.poll(ink).toBe(true);
+  await page.waitForFunction(() => !window.KiddoPaint.Display.restoringDrawing);
+  expect(await ink()).toBe(true);
 });
 
 test("a quick tap with Fuzzer smudges the picture", async ({ page }) => {

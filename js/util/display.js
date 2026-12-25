@@ -58,6 +58,7 @@ KiddoPaint.Display.flushPersist = function () {
   if (KiddoPaint.Tools.WholeCanvasEffect?.isDown) return false;
   if (!KiddoPaint.Display._writeCurrentDrawing()) return false;
   KiddoPaint.Display._persistDirty = false;
+  if (KiddoPaint.Display.onDrawingSaved) KiddoPaint.Display.onDrawingSaved();
   return true;
 };
 
@@ -216,8 +217,10 @@ KiddoPaint.Display.settle = function () {
 };
 
 // Each undo snapshot remembers which drawing it belongs to, so undoing a clear can
-// bring that drawing's recorded sound back too. The sound module supplies these.
+// bring that drawing's recorded sound back too, and which coloring page it shows.
+// The sound module supplies these.
 KiddoPaint.Display.currentDrawingId = null;
+KiddoPaint.Display.onDrawingSaved = null;
 KiddoPaint.Display.onDrawingRestored = null;
 
 KiddoPaint.Display.saveUndo = function () {
@@ -243,6 +246,7 @@ KiddoPaint.Display.popAndLoad = function (stack) {
   KiddoPaint.Display.clearMain();
   const snapshot = stack.pop();
   KiddoPaint.Display.main_context.putImageData(snapshot, 0, 0);
+  if (KiddoPaint.ColorMe) KiddoPaint.ColorMe.currentPage = snapshot.coloringPage;
   if (KiddoPaint.Display.onDrawingRestored) {
     KiddoPaint.Display.onDrawingRestored(snapshot.drawingId);
   }
@@ -259,6 +263,7 @@ KiddoPaint.Display._snapshotMain = function () {
   if (KiddoPaint.Display.currentDrawingId) {
     snapshot.drawingId = KiddoPaint.Display.currentDrawingId();
   }
+  if (KiddoPaint.ColorMe) snapshot.coloringPage = KiddoPaint.ColorMe.currentPage;
   return snapshot;
 };
 

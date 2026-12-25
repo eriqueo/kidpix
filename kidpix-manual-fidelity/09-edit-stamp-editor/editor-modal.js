@@ -255,8 +255,7 @@
   function open() {
     if (state) close();
     var stamp = KP.Sprite && KP.Sprite.selected;
-    // The stamp just tapped is still loading; `selected` is the one before it.
-    if (!stamp || KP.Sprite.selecting) return;
+    if (!stamp) return; // the stamp just tapped is still loading
 
     var grid = SE.Overrides.gridForKey(stamp.key, stamp.original.width);
     if (!SE.Overrides.has(stamp.key)) {

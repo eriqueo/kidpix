@@ -22,10 +22,7 @@ KiddoPaint.Tools.Toolbox.Fuzzer = function () {
 
   this.mousemove = function (ev) {
     tool.currentEv = ev;
-    // just preview
-    if (!tool.isDown) {
-      tool.toolDraw();
-    }
+    tool.toolDraw();
   };
 
   this.mouseup = function (ev) {
@@ -50,8 +47,10 @@ KiddoPaint.Tools.Toolbox.Fuzzer = function () {
     var ctx = tool.isDown
       ? KiddoPaint.Display.context
       : KiddoPaint.Display.previewContext;
-    const jitterx = getRandomFloat(-7, 7);
-    const jittery = getRandomFloat(-7, 7);
+    // At least one whole pixel, or a tap could leave everything where it was.
+    const jitter = () => getRandomFloat(1, 7) * (Math.random() < 0.5 ? -1 : 1);
+    const jitterx = jitter();
+    const jittery = jitter();
 
     // XXX TODO FIXME this ought to delete the underlying main_context too... it's duping and w/ alpha looks wrong
     /* ought to clear-rect the underlying pixels to better handle transparency

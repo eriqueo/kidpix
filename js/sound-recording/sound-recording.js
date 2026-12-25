@@ -26,11 +26,14 @@
   var DRAWING_ID_KEY = "kiddopaint_drawing_id";
 
   // Stable drawing id (one slot — the in-progress drawing). A UUID-ish suffices.
+  function newDrawingId() {
+    return "d-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
   function getDrawingId() {
     try {
       var id = localStorage.getItem(DRAWING_ID_KEY);
       if (id) return id;
-      id = "d-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      id = newDrawingId();
       localStorage.setItem(DRAWING_ID_KEY, id);
       return id;
     } catch (e) {
@@ -115,6 +118,13 @@
         req.onerror = function () { db.close(); reject(req.error); };
       });
     });
+  }
+
+  // Its drawing is off the canvas now: start the week it waits for an Undo.
+  function setSoundAside(id) {
+    getSound(id).then(function (sound) {
+      if (sound) return putSound(id, sound.blob, sound.mime);
+    }).catch(function () {});
   }
 
   // Boot cleanup. Undo in another open tab can still bring a recent sound back, so only
@@ -465,10 +475,32 @@
     drawingId: getDrawingId(),
   };
 
+  // Recordings of the drawings this tab has shown, by drawing id.
+  var sounds = {};
+  var savedSound = readMeta().sound;
+  if (savedSound) sounds[savedSound.drawingId] = savedSound;
+
   function refreshBadge() {
-    var meta = readMeta();
-    state.hasSound = !!(meta.sound && meta.sound.drawingId === state.drawingId);
+    state.hasSound = !!sounds[state.drawingId];
     setBadgeVisible(state.hasSound);
+  }
+
+  // The saved picture and its sound must name the same drawing, whichever tab wrote last.
+  function rememberDrawing() {
+    try { localStorage.setItem(DRAWING_ID_KEY, state.drawingId); } catch (e) {}
+    var meta = readMeta();
+    if (sounds[state.drawingId]) meta.sound = sounds[state.drawingId];
+    else delete meta.sound;
+    writeMeta(meta);
+  }
+
+  function showDrawing(id) {
+    if (sounds[state.drawingId]) setSoundAside(state.drawingId);
+    state.drawingId = id;
+    state.recorder.cancel();
+    setRecording(document.getElementById("record-sound"), false);
+    state.player.stop();
+    refreshBadge();
   }
 
   function attachHandlers(buttons) {
@@ -488,14 +520,14 @@
         }
         await putSound(id, result.blob, result.mime);
         if (id !== state.drawingId) return;
-        var meta = readMeta();
-        meta.sound = {
+        sounds[id] = {
           drawingId: id,
           mime: result.mime,
           durationMs: null,
           savedAt: Date.now(),
         };
-        writeMeta(meta);
+        KiddoPaint.Display.saveToLocalStorage();
+        KiddoPaint.Display.flushPersist();
         refreshBadge();
         flashButton(rec, "#5cd16a", 400);
         showStatus("Sound recorded.");
@@ -567,9 +599,6 @@
     });
   }
 
-  // Recordings of drawings cleared since the page loaded, by drawing id.
-  var clearedSounds = {};
-
   // Hook clearAll so wiping the canvas also drops the attached sound.
   var wrapAttempts = 0;
   var wrapRetryTimer = null;
@@ -589,37 +618,16 @@
     var orig = KiddoPaint.Display.clearAll;
     KiddoPaint.Display.clearAll = function () {
       orig.apply(this, arguments);
-      // New blank drawing -> new id, and drop any prior sound.
-      try { localStorage.removeItem(DRAWING_ID_KEY); } catch (e) {}
-      var oldId = state.drawingId;
-      state.drawingId = getDrawingId();
-      var meta = readMeta();
-      // Keep the recording itself: undoing the clear brings picture and sound back.
-      if (meta.sound) {
-        clearedSounds[oldId] = meta.sound;
-        delete meta.sound;
-        writeMeta(meta);
-      }
-      state.recorder.cancel();
-      setRecording(document.getElementById("record-sound"), false);
-      state.player.stop();
-      refreshBadge();
+      // A new blank drawing. Undoing the clear brings the old one and its sound back.
+      showDrawing(newDrawingId());
+      // During an effect the blank picture is saved when the effect ends.
+      if (!KiddoPaint.Display.effect) rememberDrawing();
     };
     KiddoPaint.Display.currentDrawingId = function () { return state.drawingId; };
     KiddoPaint.Display.onDrawingRestored = function (id) {
-      if (!id || id === state.drawingId) return;
-      var meta = readMeta();
-      if (meta.sound) clearedSounds[state.drawingId] = meta.sound;
-      delete meta.sound;
-      if (clearedSounds[id]) meta.sound = clearedSounds[id];
-      writeMeta(meta);
-      state.drawingId = id;
-      try { localStorage.setItem(DRAWING_ID_KEY, id); } catch (e) {}
-      state.recorder.cancel();
-      setRecording(document.getElementById("record-sound"), false);
-      state.player.stop();
-      refreshBadge();
+      if (id && id !== state.drawingId) showDrawing(id);
     };
+    KiddoPaint.Display.onDrawingSaved = rememberDrawing;
     KiddoPaint.Display._soundRecWrapped = true;
   }
 

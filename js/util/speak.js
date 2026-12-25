@@ -132,7 +132,7 @@ KiddoPaint.Speech = (function () {
     if (!supported || readMuted() || likelyScreenReaderActive()) return;
     ensureVoices().then(function () {
       var voice = deviceVoice();
-      if (!voice) return;
+      if (!voice || readMuted()) return;
       window.speechSynthesis.cancel();
       var utter = new window.SpeechSynthesisUtterance(sentence);
       utter.voice = voice;

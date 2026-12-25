@@ -92,6 +92,7 @@ KiddoPaint.Sprite.prevPage = function () {
 
 // The picture stamp in the child's hand: { key, original } where `original` is the
 // untouched 32px drawing. The Stamp Editor reads it and saves edits under `key`.
+// Null while the chosen stamp is still loading.
 KiddoPaint.Sprite.selected = null;
 // Key of the stamp whose sheet is still loading; picking another tool clears it.
 KiddoPaint.Sprite.selecting = null;
@@ -117,6 +118,9 @@ KiddoPaint.Sprite.select = function (sheet, row, col) {
   const key = KiddoPaint.Sprite.keyFor(sheet, row, col);
   const img = new Image();
   KiddoPaint.Sprite.selecting = key;
+  // Until it arrives a tap does nothing, rather than using the tool before it.
+  KiddoPaint.Sprite.selected = null;
+  KiddoPaint.Current.tool = { mouseup: function () {} };
   img.onload = function () {
     // The sheet can arrive late, after the child has moved on.
     if (KiddoPaint.Sprite.selecting !== key) return;
@@ -126,9 +130,6 @@ KiddoPaint.Sprite.select = function (sheet, row, col) {
       original: extractSprite(img, 32, col, row, 0),
     };
     KiddoPaint.Sprite.useSelected();
-  };
-  img.onerror = function () {
-    if (KiddoPaint.Sprite.selecting === key) KiddoPaint.Sprite.selecting = null;
   };
   img.src = sheet;
 };

@@ -479,7 +479,9 @@ function init_listeners(canvas) {
   );
 
   // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
-  canvas.addEventListener("mouseleave", finish_stroke);
+  canvas.addEventListener("mouseleave", function () {
+    finish_stroke(true);
+  });
   // Pressing any button also ends the stroke first, so a tool can't be swapped out
   // while it still holds the picture (whole-picture mixers lift it off the canvas).
   document.addEventListener(
@@ -1217,11 +1219,14 @@ function init_text_subtoolbar() {
 // tool gets every event until mouseup, whatever Current.tool becomes in between.
 var stroke = null;
 
-function finish_stroke() {
+// End the press for the child. `released` means the pointer really left; otherwise nobody
+// chose to let go, and a tool whose release wipes the picture has `giveUp` for that.
+function finish_stroke(released) {
   if (stroke) {
     var ending = stroke;
     stroke = null;
-    ending.tool.mouseup(ending.ev);
+    if (!released && ending.tool.giveUp) ending.tool.giveUp();
+    else ending.tool.mouseup(ending.ev);
   }
   // A running effect draws on these layers; leave them to it.
   if (KiddoPaint.Display.effect) return;

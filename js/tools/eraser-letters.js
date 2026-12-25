@@ -19,14 +19,17 @@ KiddoPaint.Tools.Toolbox.EraserLetters = function () {
 
   this.mouseup = function (ev) {
     if (tool.isDown) {
-      tool.isDown = false;
-      if (tool.timeout) {
-        clearTimeout(tool.timeout);
-        tool.timeout = null;
-      }
-      KiddoPaint.Display.clearAnim();
+      tool.giveUp();
       KiddoPaint.Display.clearAll();
     }
+  };
+
+  // Stop the letters and leave the picture as it was.
+  this.giveUp = function () {
+    tool.isDown = false;
+    clearTimeout(tool.timeout);
+    tool.timeout = null;
+    KiddoPaint.Display.clearAnim();
   };
 
   this.toolDraw = function () {

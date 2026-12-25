@@ -457,7 +457,6 @@
   function printDrawing() {
     if (typeof window.print !== "function") return exportPNG();
     try {
-      KiddoPaint.Display.settle();
       window.print();
       return Promise.resolve();
     } catch (error) {
@@ -472,6 +471,10 @@
   }
 
   function wire() {
+    // Also covers the browser's own Print command.
+    window.addEventListener("beforeprint", function () {
+      KiddoPaint.Display.settle();
+    });
     var printButton = document.getElementById("print-btn");
     if (printButton) {
       printButton.addEventListener("click", function () {
