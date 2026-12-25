@@ -275,6 +275,14 @@
 
   function save() {
     var stamp = state.stamp;
+    // An empty stamp would leave a blank button that stamps nothing, so a child
+    // who wipes the grid gets the first picture back.
+    var empty = state.grid.pixels.every(function (row) {
+      return row.every(function (c) {
+        return c == null;
+      });
+    });
+    if (empty) state.grid.replacePixels(pixelsFrom(stamp.original));
     var untouched =
       JSON.stringify(state.grid.pixels) ===
       JSON.stringify(pixelsFrom(stamp.original));
