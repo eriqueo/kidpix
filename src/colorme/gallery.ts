@@ -2,10 +2,11 @@
  * "My Saved Pages" gallery — the separate route for reopening saved ColorMe
  * pages. A modal overlay showing each saved
  * page as a thumbnail: click to load it back onto the canvas and keep coloring,
- * or × to delete. Reads/writes through KiddoPaint.ColorMe.* (wired by
+ * or × then the bin to delete. Reads/writes through KiddoPaint.ColorMe.* (wired by
  * src/colorme-init.ts); all legacy globals are read lazily at click time so
  * this module has no load-order coupling to the legacy engine.
  */
+import { askDelete } from "../ask-delete";
 import type { SavedColoring } from "./saved-store";
 
 interface ColorMeApi {
@@ -64,7 +65,10 @@ export function createColorMeGallery(): ColorMeGallery {
     const title = document.createElement("h2");
     title.textContent = "My Saved Pages";
     title.style.cssText = "margin:0;font-size:22px;";
-    header.append(title, btn("Close", () => close()));
+    const closeBtn = btn("✕", () => close());
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.style.cssText += "font-size:28px;min-width:56px;min-height:56px;";
+    header.append(title, closeBtn);
     panel.appendChild(header);
 
     grid = document.createElement("div");
@@ -130,13 +134,15 @@ export function createColorMeGallery(): ColorMeGallery {
     del.title = "Delete " + saved.title;
     del.style.cssText =
       "position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:1px solid #fff;background:#c33;color:#fff;font-size:16px;line-height:1;cursor:pointer;";
-    del.addEventListener("click", async (e) => {
+    del.addEventListener("click", (e) => {
       e.stopPropagation();
-      const k = kp();
-      if (k?.ColorMe?.deleteSavedColoring) {
-        await k.ColorMe.deleteSavedColoring(saved.id);
-        await render();
-      }
+      askDelete(wrap, saved.title, async () => {
+        const k = kp();
+        if (k?.ColorMe?.deleteSavedColoring) {
+          await k.ColorMe.deleteSavedColoring(saved.id);
+          await render();
+        }
+      });
     });
     wrap.appendChild(del);
 

@@ -58,6 +58,7 @@ KiddoPaint.Display.flushPersist = function () {
   if (KiddoPaint.Tools.WholeCanvasEffect?.isDown) return false;
   if (!KiddoPaint.Display._writeCurrentDrawing()) return false;
   KiddoPaint.Display._persistDirty = false;
+  if (KiddoPaint.ColorMe) KiddoPaint.ColorMe.rememberPage();
   if (KiddoPaint.Display.onDrawingSaved) KiddoPaint.Display.onDrawingSaved();
   return true;
 };
@@ -65,6 +66,7 @@ KiddoPaint.Display.flushPersist = function () {
 KiddoPaint.Display.clearAll = function () {
   // clearing anim is resp of callers
   KiddoPaint.Display.saveUndo();
+  if (KiddoPaint.ColorMe) KiddoPaint.Tools.ColorMe.discardPage();
   KiddoPaint.Display.clearPreview();
   KiddoPaint.Display.clearTmp();
   KiddoPaint.Display.clearMain();
@@ -297,6 +299,7 @@ KiddoPaint.Display.saveToLocalStorage = function () {
   // Explicit replacements (such as Open or Clear) win over the startup image.
   KiddoPaint.Display.restoringDrawing = false;
   KiddoPaint.Display._persistDirty = true;
+  if (KiddoPaint.Movie) KiddoPaint.Movie.changed();
   if (KiddoPaint.Display._persistTimer !== null) {
     clearTimeout(KiddoPaint.Display._persistTimer);
   }

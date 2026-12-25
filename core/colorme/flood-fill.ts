@@ -2,8 +2,10 @@
  * ColorMe bounded flood-fill primitive.
  *
  * Scanline 4-connected flood fill against an RGBA pixel buffer, bounded by
- * a line-art mask: any pixel whose luminance is at or below `lineLuma` is
- * treated as an outline and the fill cannot cross it. The seed pixel itself
+ * a line-art mask: any pixel whose brightest channel is at or below `lineLevel`
+ * is treated as an outline and the fill cannot cross it. (Not luminance: pure
+ * red and blue are dark by that measure, and a region painted with them could
+ * never be painted again.) The seed pixel itself
  * must not be on a line; if it is, the fill is a no-op.
  *
  * Inputs are pure data (Uint8ClampedArray + dimensions); no DOM/canvas.
@@ -13,18 +15,28 @@
 export type FillColor = { r: number; g: number; b: number; a: number };
 
 export interface FloodFillOptions {
-  /** Pixels with luminance <= lineLuma are treated as opaque outlines (default 80, range 0..255). */
-  lineLuma?: number;
+  /** Pixels with no channel above lineLevel are treated as outlines (default 80, range 0..255). */
+  lineLevel?: number;
   /** Max color-distance (Chebyshev) from the seed's color that still counts as fillable. Default 8. */
   threshold?: number;
 }
 
-const DEFAULTS: Required<FloodFillOptions> = { lineLuma: 80, threshold: 8 };
+const DEFAULTS: Required<FloodFillOptions> = { lineLevel: 80, threshold: 8 };
 
-/** Rec.709 luminance, integer-friendly. Treats fully transparent pixels as white. */
-export function luma(r: number, g: number, b: number, a: number): number {
-  if (a === 0) return 255;
-  return Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+/** Brightest channel. Treats fully transparent pixels as white. */
+export function level(r: number, g: number, b: number, a: number): number {
+  return a === 0 ? 255 : Math.max(r, g, b);
+}
+
+/**
+ * The color to pour for `color`: a black or near-black one is lifted to a dark
+ * shade that the page's outlines still show against, and that can be painted
+ * over later. Any other color comes back unchanged.
+ */
+export function keepLinesVisible(color: FillColor): FillColor {
+  const lift = DEFAULTS.lineLevel + 16 - level(color.r, color.g, color.b, color.a);
+  if (lift < 16) return color;
+  return { r: color.r + lift, g: color.g + lift, b: color.b + lift, a: color.a };
 }
 
 function matches(
@@ -32,7 +44,7 @@ function matches(
   idx: number,
   seed: FillColor,
   fill: FillColor,
-  lineLuma: number,
+  lineLevel: number,
   threshold: number,
 ): boolean {
   const r = data[idx];
@@ -42,7 +54,7 @@ function matches(
   // Already filled: stop, otherwise the scan would loop forever once we write.
   if (r === fill.r && g === fill.g && b === fill.b && a === fill.a) return false;
   // Bounded by line art.
-  if (luma(r, g, b, a) <= lineLuma) return false;
+  if (level(r, g, b, a) <= lineLevel) return false;
   // Within color-distance of the seed.
   if (Math.abs(r - seed.r) > threshold) return false;
   if (Math.abs(g - seed.g) > threshold) return false;
@@ -65,7 +77,7 @@ export function floodFill(
   color: FillColor,
   opts: FloodFillOptions = {},
 ): { touched: number } | null {
-  const { lineLuma, threshold } = { ...DEFAULTS, ...opts };
+  const { lineLevel, threshold } = { ...DEFAULTS, ...opts };
   if (sx < 0 || sy < 0 || sx >= width || sy >= height) return null;
 
   const seedIdx = (sy * width + sx) * 4;
@@ -77,7 +89,7 @@ export function floodFill(
   };
 
   // Seed sits on a line, or seed already equals fill color: nothing to do.
-  if (luma(seed.r, seed.g, seed.b, seed.a) <= lineLuma) return null;
+  if (level(seed.r, seed.g, seed.b, seed.a) <= lineLevel) return null;
   if (
     seed.r === color.r &&
     seed.g === color.g &&
@@ -96,7 +108,7 @@ export function floodFill(
     // Walk up to find the top of this vertical run.
     let yy = y;
     let idx = (yy * width + x) * 4;
-    while (yy >= 0 && matches(data, idx, seed, color, lineLuma, threshold)) {
+    while (yy >= 0 && matches(data, idx, seed, color, lineLevel, threshold)) {
       yy--;
       idx -= width * 4;
     }
@@ -107,7 +119,7 @@ export function floodFill(
     let reachedRight = false;
 
     // Walk down the run, painting and pushing left/right neighbors.
-    while (yy < height && matches(data, idx, seed, color, lineLuma, threshold)) {
+    while (yy < height && matches(data, idx, seed, color, lineLevel, threshold)) {
       data[idx] = color.r;
       data[idx + 1] = color.g;
       data[idx + 2] = color.b;
@@ -116,7 +128,7 @@ export function floodFill(
 
       if (x > 0) {
         const leftIdx = idx - 4;
-        if (matches(data, leftIdx, seed, color, lineLuma, threshold)) {
+        if (matches(data, leftIdx, seed, color, lineLevel, threshold)) {
           if (!reachedLeft) {
             stack.push(x - 1, yy);
             reachedLeft = true;
@@ -127,7 +139,7 @@ export function floodFill(
       }
       if (x < width - 1) {
         const rightIdx = idx + 4;
-        if (matches(data, rightIdx, seed, color, lineLuma, threshold)) {
+        if (matches(data, rightIdx, seed, color, lineLevel, threshold)) {
           if (!reachedRight) {
             stack.push(x + 1, yy);
             reachedRight = true;

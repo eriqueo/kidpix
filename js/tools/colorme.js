@@ -35,6 +35,40 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     working.set(page, snap);
   }
 
+  // Black or white paint would swallow the outlines or do nothing on white paper, so a
+  // page starts with the first bright color of the palette instead.
+  function pickCheerfulColor() {
+    function range(color) {
+      var c = color2json(color);
+      return { min: Math.min(c.r, c.g, c.b), max: Math.max(c.r, c.g, c.b) };
+    }
+    var now = range(KiddoPaint.Current.color);
+    if (now.max > 80 && now.min < 240) return;
+    var bright = KiddoPaint.Colors.currentPalette().find(function (color) {
+      var c = range(color);
+      return c.max >= 200 && c.max - c.min >= 120;
+    });
+    KiddoPaint.Colors.select(bright || "rgb(255, 0, 0)");
+  }
+
+  // Another picture is about to cover the page: keep its coloring for a return visit.
+  this.leavePage = function () {
+    if (KiddoPaint.ColorMe.currentPage) snapshotPage(KiddoPaint.ColorMe.currentPage);
+    KiddoPaint.ColorMe.currentPage = null;
+  };
+
+  // The canvas was cleared, so what comes next is not this page. Choosing it again
+  // starts it fresh, and saving must not replace its saved coloring.
+  this.discardPage = function () {
+    working.delete(KiddoPaint.ColorMe.currentPage);
+    KiddoPaint.ColorMe.currentPage = null;
+  };
+
+  function showing(page) {
+    KiddoPaint.ColorMe.currentPage = page;
+    pickCheerfulColor();
+  }
+
   // Load a coloring page onto the main canvas. First visit composites the page's
   // original art (white paper + line art, letterbox-centered); a return visit
   // restores the page's saved snapshot so its coloring is preserved. Either way
@@ -46,15 +80,19 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     var display = KiddoPaint.Display;
     var cw = display.main_canvas.width;
     var ch = display.main_canvas.height;
-    var prev = KiddoPaint.ColorMe.currentPage;
 
     // A running eraser effect puts its picture back first, so that is what we keep.
     display.cancelEffect();
 
-    // Preserve the coloring on the page we're leaving before we overwrite main.
-    if (prev && prev !== pageMeta) {
-      snapshotPage(prev);
+    var prev = KiddoPaint.ColorMe.currentPage;
+    // Pressing the tile of the page already on the canvas must not wipe its coloring.
+    if (prev === pageMeta) {
+      if (onLoaded) onLoaded();
+      return;
     }
+
+    // Preserve the coloring on the page we're leaving before we overwrite main.
+    if (prev) snapshotPage(prev);
 
     var saved = working.get(pageMeta);
     if (saved) {
@@ -65,7 +103,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
         if (display.clearTmp) display.clearTmp();
         if (display.saveToLocalStorage) display.saveToLocalStorage();
       }
-      KiddoPaint.ColorMe.currentPage = pageMeta;
+      showing(pageMeta);
       if (onLoaded) onLoaded();
       return;
     }
@@ -100,11 +138,39 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
         if (display.saveToLocalStorage) display.saveToLocalStorage();
       }
 
-      KiddoPaint.ColorMe.currentPage = pageMeta;
+      showing(pageMeta);
       if (onLoaded) onLoaded();
     };
     img.src = pageMeta.url;
   };
+
+  // Fill at the tap, or, when it landed on an outline or in the few gray pixels along
+  // one, the nearest real area: a small finger can't aim between lines.
+  function fillNear(data, w, h, x, y, color) {
+    var here = (y * w + x) * 4;
+    var already =
+      data[here] === color.r &&
+      data[here + 1] === color.g &&
+      data[here + 2] === color.b;
+    if (already) return null;
+    var speck = null;
+    for (var reach = 0; reach <= 16; reach += 4) {
+      for (var turn = 0; turn < (reach ? 8 : 1); turn++) {
+        var work = new Uint8ClampedArray(data);
+        var filled = KiddoPaint.ColorMe.floodFill(
+          work,
+          w,
+          h,
+          x + Math.round(reach * Math.cos((turn * Math.PI) / 4)),
+          y + Math.round(reach * Math.sin((turn * Math.PI) / 4)),
+          color,
+        );
+        if (filled && filled.touched >= 50) return work;
+        if (filled && !speck) speck = work;
+      }
+    }
+    return speck;
+  }
 
   // Paint-bucket: flood-fill the region under the cursor on the main canvas,
   // bounded by the page's dark lines (which live on main itself now).
@@ -117,23 +183,20 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     KiddoPaint.Sounds.paintcan();
 
     var color = color2json(KiddoPaint.Current.color);
-    var fillColor = {
+    var fillColor = KiddoPaint.ColorMe.keepLinesVisible({
       r: color.r,
       g: color.g,
       b: color.b,
       a: color.a == null ? 255 : color.a,
-    };
+    });
 
     // Snapshot main, fill a working copy, then write back only the pixels that
     // changed (so unchanged regions stay untouched in the tmp->main composite).
     var before = KiddoPaint.Display.main_context.getImageData(0, 0, w, h);
-    var work = KiddoPaint.Display.main_context.getImageData(0, 0, w, h);
-
-    var result = KiddoPaint.ColorMe.floodFill(work.data, w, h, x, y, fillColor);
-    if (!result) return; // seed sat on a line / out of bounds — no-op
-
     var bd = before.data;
-    var cd = work.data;
+    var cd = fillNear(bd, w, h, x, y, fillColor);
+    if (!cd) return; // nothing to paint here — no-op
+
     var out = new ImageData(w, h);
     var od = out.data;
     for (var i = 0; i < cd.length; i += 4) {

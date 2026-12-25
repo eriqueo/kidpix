@@ -65,6 +65,7 @@ KiddoPaint.WackyTV.pasteImageDataToMain = function pasteImageDataToMain(
   if (typeof display.saveUndo === "function") {
     display.saveUndo();
   }
+  if (KiddoPaint.ColorMe) KiddoPaint.Tools.ColorMe.leavePage();
   display.main_context.drawImage(src, dx, dy);
   if (typeof display.saveToLocalStorage === "function") {
     display.saveToLocalStorage();

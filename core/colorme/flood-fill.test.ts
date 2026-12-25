@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { floodFill, luma, type FillColor } from "./flood-fill";
+import { floodFill, keepLinesVisible, level, type FillColor } from "./flood-fill";
 
 const WHITE = 255;
 const BLACK = 0;
@@ -57,13 +57,35 @@ function drawRect(
   }
 }
 
-describe("luma", () => {
+describe("level", () => {
   it("treats transparent pixels as white", () => {
-    expect(luma(0, 0, 0, 0)).toBe(255);
+    expect(level(0, 0, 0, 0)).toBe(255);
   });
-  it("computes Rec.709 grayscale", () => {
-    expect(luma(255, 255, 255, 255)).toBe(255);
-    expect(luma(0, 0, 0, 255)).toBe(0);
+  it("takes the brightest channel", () => {
+    expect(level(255, 255, 255, 255)).toBe(255);
+    expect(level(0, 0, 255, 255)).toBe(255);
+    expect(level(0, 0, 0, 255)).toBe(0);
+  });
+});
+
+describe("painting over a region again", () => {
+  const black = { r: 0, g: 0, b: 0, a: 255 };
+  const yellow = { r: 255, g: 255, b: 1, a: 255 };
+  for (const first of [RED, { r: 0, g: 0, b: 255, a: 255 }, keepLinesVisible(black)]) {
+    it(`works after rgb(${first.r}, ${first.g}, ${first.b})`, () => {
+      const data = makeWhite(20, 20);
+      drawRect(data, 20, 3, 3, 16, 16);
+      floodFill(data, 20, 20, 10, 10, first);
+      expect(floodFill(data, 20, 20, 10, 10, yellow)).not.toBeNull();
+      expect(getPx(data, 20, 10, 10)).toEqual(yellow);
+      expect(getPx(data, 20, 3, 3)).toEqual(black);
+      expect(getPx(data, 20, 0, 0).b).toBe(255);
+    });
+  }
+  it("leaves every color but black and near-black alone", () => {
+    expect(keepLinesVisible(RED)).toEqual(RED);
+    expect(keepLinesVisible({ r: 0, g: 0, b: 128, a: 255 }).b).toBe(128);
+    expect(keepLinesVisible({ r: 64, g: 64, b: 64, a: 255 }).r).toBeGreaterThan(80);
   });
 });
 

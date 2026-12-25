@@ -322,12 +322,8 @@ KiddoPaint.Submenu.brush = [
     handler: function () {
       KiddoPaint.Display.canvas.classList = "";
       KiddoPaint.Display.canvas.classList.add("cursor-paint-brush");
-      KiddoPaint.Tools.Line.size = KiddoPaint.Current.modified ? 3 : 2;
-      KiddoPaint.Tools.Line.stomp = false;
-      KiddoPaint.Tools.Line.texture = function () {
-        return KiddoPaint.Textures.Solid(KiddoPaint.Current.color);
-      };
-      KiddoPaint.Current.tool = KiddoPaint.Tools.Line;
+      KiddoPaint.Tools.Starburst.size = KiddoPaint.Current.modified ? 3 : 2;
+      KiddoPaint.Current.tool = KiddoPaint.Tools.Starburst;
     },
   },
   {

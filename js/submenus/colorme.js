@@ -95,6 +95,7 @@
       return {
         name: p.title,
         imgSrc: p.url,
+        lineArt: true,
         handler: function () {
           KiddoPaint.Tools.ColorMe.loadPage(p);
         },
@@ -119,14 +120,18 @@
           return;
         }
         var dataUrl = KiddoPaint.Display.main_canvas.toDataURL("image/png");
-        var current = KiddoPaint.ColorMe.currentPage;
-        var title = (current && current.title) || "My Drawing";
-        var existingId = current && current.savedId;
+        // A drawing of the child's own counts as a page from its first save, so
+        // pressing Save over and over keeps one copy of it.
+        var current = KiddoPaint.ColorMe.currentPage || { title: "My Drawing" };
+        KiddoPaint.ColorMe.currentPage = current;
+        var title = current.title;
+        var existingId = current.savedId;
         KiddoPaint.ColorMe.saveCurrentColoring(dataUrl, title, existingId).then(
           function (id) {
             // Tie the in-progress page to this saved entry so a second Save
             // overwrites it instead of piling up duplicates.
-            if (current) current.savedId = id;
+            current.savedId = id;
+            KiddoPaint.ColorMe.rememberPage();
             if (KiddoPaint.Sounds && KiddoPaint.Sounds.stamp) {
               KiddoPaint.Sounds.stamp();
             }

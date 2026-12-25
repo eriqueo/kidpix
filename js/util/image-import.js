@@ -150,6 +150,7 @@
     // Single undoable action: snapshot pre-import, then composite.
     if (display.cancelEffect) display.cancelEffect();
     if (display.saveUndo()) {
+      if (KiddoPaint.ColorMe) KiddoPaint.Tools.ColorMe.leavePage();
       ctx.drawImage(processed, 0, 0);
       if (display.clearTmp) display.clearTmp();
       if (display.saveToLocalStorage) display.saveToLocalStorage();

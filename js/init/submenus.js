@@ -83,6 +83,7 @@ window.update_sprites_stamps = function update_sprites_stamps() {
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.text) {
+      if (buttonDetail.name) button.setAttribute("aria-label", buttonDetail.name);
       var t = document.createTextNode(buttonDetail.text);
       button.appendChild(t);
     } else if (buttonDetail.emoji) {
@@ -266,7 +267,8 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
       KiddoPaint.Sprite.currentSearch = ""; // Clear stored search term
       init_sprites_submenu();
       update_sprites_stamps(); // Only rebuild stamps, keep search box
-      searchInput.focus();
+      // On a tablet this would bring the keyboard up over the stamps.
+      if (!window.matchMedia("(pointer: coarse)").matches) searchInput.focus();
     });
 
     // Create results counter
@@ -300,7 +302,9 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
     } else if (buttonDetail.imgSrc) {
       var img = document.createElement("img");
       img.src = buttonDetail.imgSrc;
-      img.className = "toolImg pixelated";
+      img.className = buttonDetail.lineArt
+        ? "toolImg line-art"
+        : "toolImg pixelated";
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.imgJs) {
@@ -310,6 +314,7 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.text) {
+      if (buttonDetail.name) button.setAttribute("aria-label", buttonDetail.name);
       var t = document.createTextNode(buttonDetail.text);
       button.appendChild(t);
     } else if (buttonDetail.emoji) {
@@ -399,6 +404,13 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
 
       // Set clicked-subtool's outline to red:
       e.currentTarget.style = "border-color:red; border-width: 5px";
+      if (spacerIndex >= 0) {
+        remember_option(
+          subtoolbar,
+          clickedButtonIndex < spacerIndex ? 0 : 1,
+          clickedButtonIndex,
+        );
+      }
       KiddoPaint.Sounds.submenuoption();
       localFRef(e);
     };
