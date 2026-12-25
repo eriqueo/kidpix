@@ -763,9 +763,6 @@ function highlightSelectedTool(selectedToolId) {
     "border-color:red; border-width: 5px";
 }
 
-// The pencil and line start a little wider than any of their first width buttons.
-var PEN_WIDTH = 7;
-
 // The red border is how a child who can't read sees what is picked.
 function show_picked(indexes) {
   var buttons = document
@@ -778,12 +775,27 @@ function show_picked(indexes) {
   });
 }
 
-// A tool starts with the options its menu shows as picked. Without running them it kept
-// the ones from last time, so a "plain" pencil drew a rainbow whatever color was chosen.
-function pick_options(menu, indexes) {
-  show_picked(indexes);
-  indexes.forEach(function (index) {
-    KiddoPaint.Submenu[menu][index].handler();
+// What each tool was last set to: [first group, second group] of its menu. A child who
+// picks a fat rainbow pencil finds it again after using another tool. The pencil and
+// line start at width 7, between two buttons, so no width is picked for them yet.
+var picked_options = {
+  pencil: [null, 7],
+  line: [null, 7],
+  rectangle: [1, 7],
+  oval: [1, 7],
+};
+
+window.remember_option = function remember_option(menu, group, index) {
+  if (picked_options[menu]) picked_options[menu][group] = index;
+};
+
+// A tool draws with the options its menu shows as picked. Without running them, a menu
+// that lit "plain" drew a rainbow.
+function pick_options(menu) {
+  var picked = picked_options[menu];
+  show_picked([picked[0] === null ? 1 : picked[0], picked[1]]);
+  picked.forEach(function (index) {
+    if (index !== null) KiddoPaint.Submenu[menu][index].handler();
   });
 }
 
@@ -822,9 +834,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-pencil");
 
-    KiddoPaint.Tools.Pencil.size = PEN_WIDTH;
-    show_picked([0]);
-    pick_options("pencil", [7]);
+    pick_options("pencil");
   });
 
   document.getElementById("line").addEventListener("mousedown", function () {
@@ -835,9 +845,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    KiddoPaint.Tools.Line.size = PEN_WIDTH;
-    show_picked([1]);
-    pick_options("line", [7]);
+    pick_options("line");
   });
 
   document.getElementById("square").addEventListener("mousedown", function () {
@@ -848,7 +856,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    pick_options("rectangle", [1, 7]);
+    pick_options("rectangle");
   });
 
   document.getElementById("circle").addEventListener("mousedown", function () {
@@ -859,7 +867,7 @@ function init_tool_bar() {
     KiddoPaint.Display.canvas.classList = "";
     KiddoPaint.Display.canvas.classList.add("cursor-crosshair");
 
-    pick_options("oval", [1, 7]);
+    pick_options("oval");
   });
 
   document.getElementById("brush").addEventListener("mousedown", function () {
@@ -1083,17 +1091,7 @@ function init_pencil_subtoolbar() {
 
   // Highlight default subtools with red outline
   setTimeout(function () {
-    var buttons = document
-      .getElementById("genericsubmenu")
-      .getElementsByTagName("button");
-    // Highlight first size button (Size 1)
-    if (buttons[0]) {
-      buttons[0].style = "border-color:red; border-width: 5px";
-    }
-    // Highlight Solid texture button (after spacer, so around index 7)
-    if (buttons[7]) {
-      buttons[7].style = "border-color:red; border-width: 5px";
-    }
+    pick_options("pencil");
   }, 0);
 }
 

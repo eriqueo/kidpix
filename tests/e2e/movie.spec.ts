@@ -103,3 +103,24 @@ test("undoing a clear brings the picture's film back", async ({ page }) => {
     .poll(async () => [await inkAt(page, 0.3), await inkAt(page, 0.7)], { intervals: [20] })
     .toEqual([true, false]);
 });
+
+test("a finger that keeps going after stopping the film draws its line", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "raw touches need Chromium");
+  await drawTwoLines(page);
+  const drawing = await picture(page);
+  await page.click("#movie-btn");
+  await expect(playing(page)).toBeVisible();
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number }[]) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [await at(page, 0.3, 0.5)]);
+  for (const u of [0.35, 0.45, 0.6]) {
+    await send("touchMove", [await at(page, u, 0.5)]);
+    await page.waitForTimeout(200); // outlasts the film's sheet
+  }
+  await send("touchEnd", []);
+  await expect(playing(page)).toHaveCount(0);
+  await expect.poll(() => picture(page)).not.toBe(drawing);
+  await page.click("#undo");
+  expect(await picture(page)).toBe(drawing);
+});

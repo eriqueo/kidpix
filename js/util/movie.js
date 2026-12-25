@@ -13,6 +13,7 @@ KiddoPaint.Movie = (function () {
   var MIN_MS = 1600;
   var MAX_MS = 12000;
   var SAME_SOUND_MS = 350;
+  var DRAG_PX = 12; // less than this is a tap
 
   // Undoing a clear brings the old drawing back, so its film waits here.
   // Oldest first; each frame is { blob, sound }.
@@ -74,13 +75,18 @@ KiddoPaint.Movie = (function () {
     copy.toBlob(
       function (blob) {
         frame.blob = blob;
+        if (!before || !before.blob || !blob || before.blob.size !== blob.size) return;
         // A finger holding still: same picture, no new frame.
-        var same = before && before.blob && blob && before.blob.size === blob.size;
-        var at = frames.indexOf(frame);
-        if (same && at > 0) {
+        Promise.all([before.blob.arrayBuffer(), blob.arrayBuffer()]).then(function (files) {
+          var earlier = new Uint8Array(files[0]);
+          var same = new Uint8Array(files[1]).every(function (byte, i) {
+            return byte === earlier[i];
+          });
+          var at = frames.indexOf(frame);
+          if (!same || at < 1) return;
           if (!before.sound) before.sound = frame.sound;
           frames.splice(at, 1);
-        }
+        });
       },
       "image/jpeg",
       0.8,
@@ -128,11 +134,64 @@ KiddoPaint.Movie = (function () {
     return document.getElementById("movie-btn");
   }
 
-  function stop() {
+  // A finger that lands on the film and keeps going is drawing. The browser ties the
+  // whole touch to the film's sheet, so hand it on to the canvas; a tap stays here.
+  function handOnDrags(element) {
+    var first = null;
+    var handedOn = false;
+    function handOn(type, touch) {
+      KiddoPaint.Display.canvas.dispatchEvent(
+        new TouchEvent(type, { cancelable: true, touches: [touch], changedTouches: [touch] }),
+      );
+    }
+    function on(type, handler) {
+      element.addEventListener(
+        type,
+        function (ev) {
+          ev.preventDefault();
+          handler(ev);
+        },
+        { passive: false },
+      );
+    }
+    function sameFinger(ev) {
+      return Array.from(ev.changedTouches).find(function (touch) {
+        return first && touch.identifier === first.identifier;
+      });
+    }
+    on("touchstart", function (ev) {
+      if (!first) first = ev.changedTouches[0];
+    });
+    on("touchmove", function (ev) {
+      var touch = sameFinger(ev);
+      if (!touch) return;
+      var moved = Math.hypot(touch.clientX - first.clientX, touch.clientY - first.clientY);
+      if (!handedOn && moved > DRAG_PX) {
+        handedOn = true;
+        handOn("touchstart", first);
+      }
+      if (handedOn) handOn("touchmove", touch);
+    });
+    ["touchend", "touchcancel"].forEach(function (type) {
+      on(type, function (ev) {
+        var touch = sameFinger(ev);
+        if (!touch) return;
+        if (handedOn) handOn(type, touch);
+        first = null;
+        handedOn = false;
+      });
+    });
+  }
+
+  function stop(finished) {
     if (!showing) return;
     var element = showing;
     showing = null;
     button().textContent = "🎬";
+    if (finished) {
+      element.remove();
+      return;
+    }
     // Stay a moment, unseen, to catch the rest of the tap that stopped the film.
     // Otherwise it would land on the drawing underneath.
     element.style.opacity = "0";
@@ -159,13 +218,7 @@ KiddoPaint.Movie = (function () {
     var context = element.getContext("2d");
     paint(context, []);
     KiddoPaint.Display.main_canvas.parentNode.appendChild(element);
-    element.addEventListener(
-      "touchstart",
-      function (ev) {
-        ev.preventDefault();
-      },
-      { passive: false },
-    );
+    handOnDrags(element);
     button().textContent = "⏹️";
 
     var pause =
@@ -197,7 +250,7 @@ KiddoPaint.Movie = (function () {
     element.className = "ta-da";
     KiddoPaint.Sounds.Library.playSingle("doorwow");
     await wait(1100);
-    if (showing === element) stop();
+    if (showing === element) stop(true);
   }
 
   function init() {
@@ -218,5 +271,5 @@ KiddoPaint.Movie = (function () {
     });
   }
 
-  return { init: init, changed: changed, heard: heard, stop: stop };
+  return { init: init, changed: changed, heard: heard };
 })();

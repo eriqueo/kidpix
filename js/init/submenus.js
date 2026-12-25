@@ -404,6 +404,13 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
 
       // Set clicked-subtool's outline to red:
       e.currentTarget.style = "border-color:red; border-width: 5px";
+      if (spacerIndex >= 0) {
+        remember_option(
+          subtoolbar,
+          clickedButtonIndex < spacerIndex ? 0 : 1,
+          clickedButtonIndex,
+        );
+      }
       KiddoPaint.Sounds.submenuoption();
       localFRef(e);
     };

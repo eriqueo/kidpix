@@ -241,12 +241,30 @@ test("the pencil draws what its menu shows as picked", async ({ page }) => {
   expect(await picture(page)).not.toBe(plain);
   await plainPaper(page);
 
-  await page.click("#line");
-  await page.click("#pencil");
-  await expect(page.locator(option("Solid"))).toHaveCSS("border-color", RED);
+  await page.click(option("Solid"));
   await drag(page, [0.2, 0.3], [0.7, 0.8]);
   expect(await picture(page)).toBe(plain);
 });
+
+for (const [tool, pattern] of [["pencil", 9], ["line", 9], ["square", 9], ["circle", 9]] as const) {
+  test(`the ${tool} is still set the way the child left it after using another tool`, async ({ page }) => {
+    await page.click(`#${tool}`);
+    const width = page.locator("#genericsubmenu button").nth(5);
+    const texture = page.locator("#genericsubmenu button").nth(pattern);
+    await width.click();
+    await texture.click();
+    await drag(page, [0.2, 0.3], [0.7, 0.8]);
+    const drawing = await picture(page);
+    await plainPaper(page);
+
+    await page.click("#eraser");
+    await page.click(`#${tool}`);
+    await expect(width).toHaveCSS("border-color", RED);
+    await expect(texture).toHaveCSS("border-color", RED);
+    await drag(page, [0.2, 0.3], [0.7, 0.8]);
+    expect(await picture(page)).toBe(drawing);
+  });
+}
 
 test("the line tool draws one line after Starburst was used", async ({ page }) => {
   await page.click("#line");
