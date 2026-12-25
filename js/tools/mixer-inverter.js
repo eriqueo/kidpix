@@ -33,6 +33,8 @@ KiddoPaint.Tools.Toolbox.MixerInverter = function () {
   };
 
   this.animate = function (ev) {
+    var intervalID = null;
+    if (!KiddoPaint.Display.beginEffect(() => clearInterval(intervalID))) return;
     var iter = 1;
     var right = flattenImage(tool.rightside);
     var left = flattenImage(tool.leftside);
@@ -50,7 +52,7 @@ KiddoPaint.Tools.Toolbox.MixerInverter = function () {
 
     KiddoPaint.Sounds.mixerinvert(); // estimated duration: 1.393107 sec
 
-    var intervalID = setInterval(drawSlideOut, 20); // 20ms frames
+    intervalID = setInterval(drawSlideOut, 20); // 20ms frames
     drawSlideOut();
 
     function drawSlideOut() {
@@ -68,6 +70,7 @@ KiddoPaint.Tools.Toolbox.MixerInverter = function () {
       if (iter > totalIter) {
         clearInterval(intervalID);
         KiddoPaint.Display.clearAnim();
+        KiddoPaint.Display.endEffect();
       }
     }
   };

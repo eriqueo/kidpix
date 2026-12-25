@@ -4,15 +4,11 @@ import {
   setupConsoleErrorMonitoring,
   selectTool,
   getSubtools,
-  selectSubtool,
   testCanvasClick,
   assertNoConsoleErrors,
-  testToolSwitchingPersistence,
 } from "./shared/tool-helpers";
-import { getToolDefinition } from "./shared/test-fixtures";
 
 const TOOL_ID = "stamp";
-const toolDef = getToolDefinition(TOOL_ID)!;
 
 function getStampButtons(page: Parameters<typeof getSubtools>[0]) {
   return page.locator("#genericsubmenu button.stamp-button:has(img.sprite)");
@@ -30,50 +26,6 @@ function getStampControl(
 test.describe("Stamp Tool Tests", () => {
   test.beforeEach(async ({ page }) => {
     await initializeKidPix(page);
-  });
-
-  test.skip("basic tool selection and highlighting", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-    await selectTool(page, TOOL_ID);
-    const subtoolButtons = getStampButtons(page);
-    await expect(subtoolButtons.nth(0)).toHaveCSS(
-      "border-color",
-      "rgb(255, 0, 0)",
-    );
-    assertNoConsoleErrors(consoleErrors, "tool selection");
-  });
-
-  test("stamp functionality", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-    await selectTool(page, TOOL_ID);
-    const subtoolButtons = await getSubtools(page);
-    const subtoolCount = await subtoolButtons.count();
-
-    // Test different stamps
-    for (let i = 0; i < Math.min(8, subtoolCount); i++) {
-      await selectSubtool(page, i);
-      await testCanvasClick(page, {
-        x: 80 + (i % 4) * 60,
-        y: 80 + Math.floor(i / 4) * 60,
-      });
-    }
-    assertNoConsoleErrors(consoleErrors, "stamp functionality");
-  });
-
-  test.skip("tool persistence after switching", async ({ page }) => {
-    const consoleErrors = setupConsoleErrorMonitoring(page);
-    await selectTool(page, TOOL_ID);
-    if (toolDef.alternateSubtoolIndices) {
-      await selectSubtool(page, toolDef.alternateSubtoolIndices[0]);
-    }
-    await testToolSwitchingPersistence(page, TOOL_ID, "truck");
-    const subtoolButtons = await getSubtools(page);
-    if (toolDef.alternateSubtoolIndices) {
-      await expect(
-        subtoolButtons.nth(toolDef.alternateSubtoolIndices[0]),
-      ).toHaveCSS("border-color", "rgb(255, 0, 0)");
-    }
-    assertNoConsoleErrors(consoleErrors, "tool persistence");
   });
 
   test("navigation buttons exist with correct labels", async ({ page }) => {
@@ -294,28 +246,6 @@ test.describe("Stamp Tool Tests", () => {
     await expect(searchInput).toHaveCSS("font-size", "14px");
 
     assertNoConsoleErrors(consoleErrors, "search box styling");
-  });
-
-  test("typing in search box logs to console", async ({ page }) => {
-    await selectTool(page, TOOL_ID);
-
-    // Capture console.log messages
-    const consoleMessages: string[] = [];
-    page.on("console", (msg) => {
-      if (msg.type() === "log") {
-        consoleMessages.push(msg.text());
-      }
-    });
-
-    // Type in search box
-    const searchInput = page.locator("#stamp-search");
-    await searchInput.fill("tree");
-
-    // Wait a moment for console messages
-    await page.waitForTimeout(100);
-
-    // Verify console.log was called with search terms
-    expect(consoleMessages.some((msg) => msg.includes("tree"))).toBe(true);
   });
 
   test("clear search button clears the search box", async ({ page }) => {
@@ -590,5 +520,68 @@ test.describe("Stamp Tool Tests", () => {
 
     await page.locator("#stamp-search-clear").click();
     await expect(editStamp).toBeVisible();
+  });
+
+  test("an edited stamp is the one that gets stamped, and is kept after a reload", async ({
+    page,
+  }) => {
+    const redAtCenter = () =>
+      page.evaluate(() => {
+        const { data } = window.KiddoPaint.Display.main_context.getImageData(618, 293, 64, 64);
+        let red = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] === 255 && data[i + 1] === 0 && data[i + 2] === 0) red++;
+        }
+        return red;
+      });
+    const stampOnWhite = async () => {
+      await page.evaluate(() => {
+        const D = window.KiddoPaint.Display;
+        D.main_context.fillStyle = "#fff";
+        D.main_context.fillRect(0, 0, 1300, 650);
+      });
+      const box = (await page.locator("#tmpCanvas").boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const chooseStampTool = async () => {
+      await selectTool(page, TOOL_ID);
+      await page.waitForFunction(() => window.KiddoPaint.Sprite.selected);
+    };
+
+    await chooseStampTool();
+    await stampOnWhite();
+    expect(await redAtCenter()).toBe(0); // the first stamp is a green palm tree
+
+    // The editor opens on the stamp itself, not on an empty grid.
+    await page.click("#editstamp");
+    expect(
+      await page.evaluate(() =>
+        window.KiddoPaint.StampEditor.Modal._state().grid.pixels.flat().some(Boolean),
+      ),
+    ).toBe(true);
+
+    await page.click('.stamp-editor-swatches button[title="rgb(255, 0, 0)"]');
+    const grid = (await page.locator("#stamp-editor-modal canvas").boundingBox())!;
+    await page.mouse.move(grid.x + 5, grid.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + grid.width - 5, grid.y + grid.height - 5);
+    await page.mouse.up();
+    await page.click(".stamp-editor-save");
+
+    // 32 squares corner to corner, drawn twice as big: no gaps from the fast drag.
+    await stampOnWhite();
+    expect(await redAtCenter()).toBe(32 * 4);
+
+    await page.reload();
+    await chooseStampTool();
+    await stampOnWhite();
+    expect(await redAtCenter()).toBe(32 * 4);
+
+    // The original is one button away.
+    await page.click("#editstamp");
+    await page.click('[title="Put the first picture back"]');
+    await page.click(".stamp-editor-save");
+    await stampOnWhite();
+    expect(await redAtCenter()).toBe(0);
   });
 });

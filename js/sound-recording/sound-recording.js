@@ -117,11 +117,16 @@
     });
   }
 
-  function deleteSound(id) {
+  function deleteSoundsExcept(id) {
     return openDb().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).delete(id);
+        var store = tx.objectStore(STORE);
+        store.getAllKeys().onsuccess = function (ev) {
+          ev.target.result.forEach(function (key) {
+            if (key !== id) store.delete(key);
+          });
+        };
         tx.oncomplete = function () { db.close(); resolve(); };
         tx.onerror = function () { db.close(); resolve(); };
       });
@@ -404,6 +409,26 @@
     setTimeout(function () { btn.style.boxShadow = prev; }, ms || 250);
   }
 
+  // Pressing it is the same as pressing the toolbar microphone a second time.
+  function ensureStopButton() {
+    var stop = document.getElementById("kp-recording-stop");
+    var stage = document.getElementById("canvas-stage");
+    if (stop || !stage) return stop;
+    stop = document.createElement("button");
+    stop.id = "kp-recording-stop";
+    stop.type = "button";
+    stop.title = "Stop Recording";
+    stop.setAttribute("aria-label", "Stop Recording");
+    stop.hidden = true;
+    stop.addEventListener("click", function () {
+      document
+        .getElementById("record-sound")
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    });
+    stage.appendChild(stop);
+    return stop;
+  }
+
   function setRecording(btn, on) {
     if (!btn) return;
     if (on) {
@@ -413,6 +438,8 @@
       btn.classList.remove("kp-recording");
       btn.style.boxShadow = "";
     }
+    var stop = ensureStopButton();
+    if (stop) stop.hidden = !on;
   }
 
   function showStatus(msg) {
@@ -536,6 +563,10 @@
     });
   }
 
+  // Recordings of drawings cleared since the page loaded, by drawing id. Undo history
+  // ends at a reload, so boot deletes whatever no longer belongs to the drawing.
+  var clearedSounds = {};
+
   // Hook clearAll so wiping the canvas also drops the attached sound.
   var wrapAttempts = 0;
   var wrapRetryTimer = null;
@@ -560,8 +591,27 @@
       var oldId = state.drawingId;
       state.drawingId = getDrawingId();
       var meta = readMeta();
-      if (meta.sound) { delete meta.sound; writeMeta(meta); }
-      deleteSound(oldId);
+      // Keep the recording itself: undoing the clear brings picture and sound back.
+      if (meta.sound) {
+        clearedSounds[oldId] = meta.sound;
+        delete meta.sound;
+        writeMeta(meta);
+      }
+      state.recorder.cancel();
+      setRecording(document.getElementById("record-sound"), false);
+      state.player.stop();
+      refreshBadge();
+    };
+    KiddoPaint.Display.currentDrawingId = function () { return state.drawingId; };
+    KiddoPaint.Display.onDrawingRestored = function (id) {
+      if (!id || id === state.drawingId) return;
+      var meta = readMeta();
+      if (meta.sound) clearedSounds[state.drawingId] = meta.sound;
+      delete meta.sound;
+      if (clearedSounds[id]) meta.sound = clearedSounds[id];
+      writeMeta(meta);
+      state.drawingId = id;
+      try { localStorage.setItem(DRAWING_ID_KEY, id); } catch (e) {}
       state.recorder.cancel();
       setRecording(document.getElementById("record-sound"), false);
       state.player.stop();
@@ -588,6 +638,7 @@
     attachHandlers(buttons);
     wrapClearAll();
     refreshBadge();
+    deleteSoundsExcept(state.drawingId).catch(function () {});
 
     window.addEventListener("pagehide", cleanupAll);
     window.addEventListener("beforeunload", cleanupAll);

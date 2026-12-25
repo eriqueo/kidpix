@@ -9,6 +9,10 @@ body {
   -moz-user-select: none;
   -ms-user-select: none;
   user-select: none;
+  /* A sideways swipe must not go "back" out of the app, and a pinch must not zoom in:
+     the canvas swallows every touch, so a child could never zoom out again. */
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
 }
 
 /* Top title bar (classic Mac pinstripe). Adds chrome at the top and, with the taller
@@ -239,6 +243,7 @@ body.small-kids-mode .small-kids-hidden {
   box-sizing: border-box;
   background-color: #b7bbc2;
   overflow: hidden;
+  position: relative; /* anchors #kp-recording-stop */
 }
 
 /* Right column: colors (wider, with larger swatches) */
@@ -366,10 +371,6 @@ body.small-kids-mode .small-kids-hidden {
 .text {
   line-height: 1em;
   margin: 0;
-}
-
-.github {
-  width: 16px;
 }
 
 #paint {
@@ -1788,8 +1789,29 @@ kbd {
   /* Stamp buttons keep their name label but shrink to strip height. */
   .subtoolbar .stamp-button {
     flex: 0 0 auto;
-    width: 48px;
-    height: 54px;
+    width: 58px;
+    height: 62px;
+    overflow: hidden;
+  }
+  .stamp-button .stamp-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The picture on a stamp button is also a .tool, but it is a 32px window onto
+     the whole sheet: any larger and the neighboring stamps show through. */
+  .subtoolbar .tool.sprite {
+    width: 32px;
+    height: 32px;
+  }
+  /* Leave the strip to the pictures; a child who can't type doesn't need the box. */
+  .stamp-search-container {
+    flex: 0 0 170px;
+    width: 170px;
+    border-bottom: 0;
+  }
+  .stamp-search-input {
+    min-width: 0;
   }
   .subtoolbar .tool img:not(.sprite),
   .subtoolbar .toolImg {
@@ -1808,5 +1830,211 @@ kbd {
   }
   #canvas-stage {
     padding: 8px;
+  }
+}
+
+/* Shown over the picture for as long as the microphone is on. A red light and a stop
+   square say "recording" to a child who can't read the status bar, and on phones the
+   toolbar button is hidden once its drawer closes. */
+#kp-recording-stop {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 20;
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  padding: 0;
+  border: 4px solid #222;
+  border-radius: 50%;
+  background: #e02b2b;
+  cursor: pointer;
+  animation: kp-recording-pulse 1s ease-in-out infinite;
+}
+#kp-recording-stop::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto;
+  background: #fff;
+}
+#kp-recording-stop[hidden] {
+  display: none;
+}
+@keyframes kp-recording-pulse {
+  50% {
+    box-shadow: 0 0 0 12px rgba(224, 43, 43, 0.35);
+  }
+}
+
+#genericsubmenu #editstamp {
+  width: 60px;
+  height: 80px;
+  font-size: 28px;
+  line-height: 1;
+}
+@media (max-width: 699px), (max-height: 500px) {
+  #genericsubmenu #editstamp {
+    width: 58px;
+    height: 62px;
+  }
+}
+
+/* Stamp Editor (kidpix-manual-fidelity/09-edit-stamp-editor). */
+#stamp-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+#stamp-editor-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: auto;
+  padding: 10px;
+  box-sizing: border-box;
+  background: #cdcdcd;
+  border: 2px solid #333;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+#stamp-editor-modal canvas {
+  width: min(384px, calc(100vw - 32px), calc(100dvh - 270px));
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  align-self: center;
+  background: #fff;
+  border: 1px solid #333;
+  cursor: crosshair;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.stamp-editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(384px, calc(100vw - 32px));
+  align-self: center;
+}
+.stamp-editor-swatches,
+.stamp-editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.stamp-editor-swatches {
+  max-height: 98px;
+  overflow-y: auto;
+}
+.stamp-editor-finish {
+  display: flex;
+  justify-content: space-between;
+}
+#stamp-editor-modal button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  background: #eee;
+  border: 2px solid #333;
+  cursor: pointer;
+}
+#stamp-editor-modal .stamp-editor-swatches button {
+  width: 34px;
+  height: 30px;
+}
+#stamp-editor-modal button.active {
+  outline: 4px solid red;
+  outline-offset: -2px;
+}
+#stamp-editor-modal .stamp-editor-finish button {
+  width: 88px;
+  height: 52px;
+  font-size: 32px;
+  font-weight: bold;
+  color: #fff;
+}
+#stamp-editor-modal .stamp-editor-cancel {
+  background: #d33;
+}
+#stamp-editor-modal .stamp-editor-save {
+  background: #2a9d3a;
+}
+/* Phone on its side: controls beside the grid, or Save would be off the screen. */
+@media (max-height: 560px) and (orientation: landscape) {
+  #stamp-editor-modal {
+    flex-direction: row;
+  }
+  #stamp-editor-modal canvas {
+    width: calc(100dvh - 32px);
+  }
+}
+
+/* ---------- Reactions (js/util/cheer.js) ---------- */
+.kp-cheer {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.kp-stamp-land {
+  animation: kp-stamp-land 260ms ease-out both;
+}
+
+@keyframes kp-stamp-land {
+  0% {
+    transform: scale(1.9);
+    opacity: 0.6;
+  }
+  55% {
+    transform: scale(0.85, 1.05);
+    opacity: 1;
+  }
+  80% {
+    transform: scale(1.12, 0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.kp-photo {
+  border: 10px solid #fff;
+  border-bottom-width: 34px;
+  outline: 3px solid #000;
+  background: #fff;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.3);
+  margin: -10px 0 0 -10px;
+  animation: kp-photo 1500ms ease-in both;
+}
+
+@keyframes kp-photo {
+  0% {
+    transform: scale(1.15) rotate(0deg);
+    filter: brightness(3);
+  }
+  15%,
+  55% {
+    transform: scale(1) rotate(-4deg);
+    filter: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--kp-fly-x), var(--kp-fly-y)) scale(0.08) rotate(12deg);
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-cheer {
+    animation: none;
   }
 }

@@ -49,7 +49,7 @@ async function dispatchTouchStroke(page: Page) {
     };
 
     function send(type: "touchstart" | "touchmove" | "touchend", point: typeof start) {
-      const touch = { clientX: point.x, clientY: point.y };
+      const touch = { identifier: 1, clientX: point.x, clientY: point.y };
       canvas.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
         touches: type === "touchend" ? [] : [touch],
         changedTouches: [touch],
@@ -60,7 +60,8 @@ async function dispatchTouchStroke(page: Page) {
     send("touchmove", end);
     send("touchend", end);
 
-    const lastEvent = (window as any).KiddoPaint.Current.ev;
+    // No event at all when the gesture only dismissed a drawer.
+    const lastEvent = (window as any).KiddoPaint.Current.ev ?? {};
     return {
       backingWidth: canvas.width,
       backingHeight: canvas.height,

@@ -46,6 +46,9 @@ KiddoPaint.Display._writeCurrentDrawing = function () {
 
 // Force any pending debounced save to happen now (used on pagehide/visibilitychange).
 KiddoPaint.Display.flushPersist = function () {
+  // Mid-explosion frames are not a drawing. The picture from before the effect was
+  // saved when it began; leave that in place until the effect ends.
+  if (KiddoPaint.Display.effect) return false;
   if (KiddoPaint.Display._persistTimer !== null) {
     clearTimeout(KiddoPaint.Display._persistTimer);
     KiddoPaint.Display._persistTimer = null;
@@ -166,16 +169,51 @@ KiddoPaint.Display.resumeUndo = function () {
   KiddoPaint.Display.undoOn = true;
 };
 
+// --- Full-screen effects (Firecracker, Black Hole, Count Down...) ------------------
+// These animate over several seconds and end by wiping the picture. While one runs:
+//  - further canvas presses are ignored (see ev_canvas), so impatient tapping can't
+//    stack effects and bury the picture under half-finished undo steps;
+//  - Undo stops the effect and puts the picture back. Without this, Undo consumed the
+//    only saved copy and the effect then wiped it for good.
+KiddoPaint.Display.effect = null;
+
+// `stop` must cancel the effect's timers. Returns false if an effect already runs.
+KiddoPaint.Display.beginEffect = function (stop) {
+  if (KiddoPaint.Display.effect) return false;
+  KiddoPaint.Display.flushPersist();
+  KiddoPaint.Display.saveUndo();
+  KiddoPaint.Display.pauseUndo();
+  KiddoPaint.Display.effect = { stop: stop };
+  return true;
+};
+
+KiddoPaint.Display.endEffect = function () {
+  KiddoPaint.Display.effect = null;
+  KiddoPaint.Display.resumeUndo();
+  KiddoPaint.Display.saveToLocalStorage();
+};
+
+// Stop a running effect and restore the picture it started from.
+KiddoPaint.Display.cancelEffect = function () {
+  if (!KiddoPaint.Display.effect) return false;
+  KiddoPaint.Display.effect.stop();
+  KiddoPaint.Display.clearTmp();
+  KiddoPaint.Display.clearPreview();
+  KiddoPaint.Display.clearAnim();
+  KiddoPaint.Display.clearBnim();
+  KiddoPaint.Display.popAndLoad(KiddoPaint.Display.undoData);
+  KiddoPaint.Display.endEffect();
+  return true;
+};
+
+// Each undo snapshot remembers which drawing it belongs to, so undoing a clear can
+// bring that drawing's recorded sound back too. The sound module supplies these.
+KiddoPaint.Display.currentDrawingId = null;
+KiddoPaint.Display.onDrawingRestored = null;
+
 KiddoPaint.Display.saveUndo = function () {
   if (KiddoPaint.Display.undoOn) {
-    KiddoPaint.Display.undoData.push(
-      KiddoPaint.Display.main_context.getImageData(
-        0,
-        0,
-        KiddoPaint.Display.main_canvas.width,
-        KiddoPaint.Display.main_canvas.height,
-      ),
-    );
+    KiddoPaint.Display.undoData.push(KiddoPaint.Display._snapshotMain());
     if (KiddoPaint.Display.undoData.length > KiddoPaint.Display.MAX_UNDO) {
       KiddoPaint.Display.undoData.shift();
     }
@@ -194,20 +232,29 @@ KiddoPaint.Display.saveUndo = function () {
 KiddoPaint.Display.popAndLoad = function (stack) {
   // ImageData is written straight back to the canvas (synchronous, no Image.onload race).
   KiddoPaint.Display.clearMain();
-  KiddoPaint.Display.main_context.putImageData(stack.pop(), 0, 0);
+  const snapshot = stack.pop();
+  KiddoPaint.Display.main_context.putImageData(snapshot, 0, 0);
+  if (KiddoPaint.Display.onDrawingRestored) {
+    KiddoPaint.Display.onDrawingRestored(snapshot.drawingId);
+  }
 };
 
 // Snapshot the current canvas as ImageData (the live "3rd state"; see note below).
 KiddoPaint.Display._snapshotMain = function () {
-  return KiddoPaint.Display.main_context.getImageData(
+  const snapshot = KiddoPaint.Display.main_context.getImageData(
     0,
     0,
     KiddoPaint.Display.main_canvas.width,
     KiddoPaint.Display.main_canvas.height,
   );
+  if (KiddoPaint.Display.currentDrawingId) {
+    snapshot.drawingId = KiddoPaint.Display.currentDrawingId();
+  }
+  return snapshot;
 };
 
 KiddoPaint.Display.undo = function () {
+  if (KiddoPaint.Display.cancelEffect()) return;
   if (KiddoPaint.Display.undoData.length > 0) {
     KiddoPaint.Display.redoData.push(KiddoPaint.Display._snapshotMain());
     KiddoPaint.Display.popAndLoad(KiddoPaint.Display.undoData);
@@ -219,6 +266,7 @@ KiddoPaint.Display.undo = function () {
 };
 
 KiddoPaint.Display.redo = function () {
+  if (KiddoPaint.Display.effect) return;
   if (KiddoPaint.Display.redoData.length > 0) {
     KiddoPaint.Display.undoData.push(KiddoPaint.Display._snapshotMain());
     KiddoPaint.Display.popAndLoad(KiddoPaint.Display.redoData);

@@ -276,6 +276,7 @@ KiddoPaint.Submenu.brush = [
       KiddoPaint.Display.canvas.classList = "";
       KiddoPaint.Display.canvas.classList.add("cursor-paint-brush");
       KiddoPaint.Current.tool = KiddoPaint.Tools.Astroid;
+      KiddoPaint.Tools.Astroid.points = []; // drop a half-made shape
     },
   },
   {

@@ -9,8 +9,11 @@ KiddoPaint.Tools.Toolbox.SpritePlacer = function () {
 
   this.mousedown = function (ev) {
     tool.isDown = true;
-    tool.mousemove(ev);
+    var stamped = tool.mousemove(ev);
     tool.soundBefore();
+    if (!KiddoPaint.Current.modifiedAlt && !KiddoPaint.Current.modifiedMeta) {
+      KiddoPaint.Cheer.land(stamped, ev._x, ev._y);
+    }
   };
 
   this.mousemove = function (ev) {
@@ -56,13 +59,14 @@ KiddoPaint.Tools.Toolbox.SpritePlacer = function () {
       ctx.drawImage(img, -width / 2, -height / 2);
 
       ctx.restore();
+      return img;
     }
 
     if (tool.isDown) {
       tool.soundDuring();
     }
 
-    drawImageff(
+    return drawImageff(
       tool.image,
       ev._x,
       ev._y,

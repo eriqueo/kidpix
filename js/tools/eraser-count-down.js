@@ -64,14 +64,14 @@ KiddoPaint.Tools.Toolbox.EraserCountDown = function () {
   };
 
   this.animate = function (ev) {
-    KiddoPaint.Display.saveUndo();
-    KiddoPaint.Display.pauseUndo();
+    var intervalID = null;
+    if (!KiddoPaint.Display.beginEffect(() => clearInterval(intervalID))) return;
 
     var w = KiddoPaint.Display.main_canvas.width;
     var h = KiddoPaint.Display.main_canvas.height;
     var n = 9;
 
-    var intervalID = setInterval(step, 450);
+    intervalID = setInterval(step, 450);
     step();
 
     function step() {
@@ -104,8 +104,7 @@ KiddoPaint.Tools.Toolbox.EraserCountDown = function () {
         h,
       );
 
-      KiddoPaint.Display.saveToLocalStorage();
-      KiddoPaint.Display.resumeUndo();
+      KiddoPaint.Display.endEffect();
     }
   };
 

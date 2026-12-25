@@ -56,6 +56,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
     var saved = working.get(pageMeta);
     if (saved) {
       // Return visit: restore the in-progress coloring for this page.
+      display.cancelEffect();
       if (display.saveUndo()) {
         display.main_context.clearRect(0, 0, cw, ch);
         display.main_context.drawImage(saved, 0, 0);
@@ -90,6 +91,7 @@ KiddoPaint.Tools.Toolbox.ColorMe = function () {
       sctx.drawImage(img, dx, dy, dw, dh);
 
       // Single undoable action: snapshot pre-load main, then composite the page.
+      display.cancelEffect();
       if (display.saveUndo()) {
         display.main_context.drawImage(staging, 0, 0);
         if (display.clearTmp) display.clearTmp();

@@ -103,11 +103,4 @@ KiddoPaint.Submenu.truck = [
       KiddoPaint.Tools.Cut.width = 5;
     },
   },
-  {
-    name: "Truck (unimplemented)",
-    imgSrc: "img/truck/tool-submenu-truck-205.png",
-    handler: function () {
-      KiddoPaint.Sounds.unimpl();
-    },
-  },
 ];

@@ -25,8 +25,8 @@ KiddoPaint.Tools.Toolbox.EraserBlackHole = function () {
   };
 
   this.animate = function (ev) {
-    KiddoPaint.Display.saveUndo();
-    KiddoPaint.Display.pauseUndo();
+    var intervalID = null;
+    if (!KiddoPaint.Display.beginEffect(() => clearInterval(intervalID))) return;
     KiddoPaint.Sounds.blackholewhoosh();
 
     var cx = ev._x;
@@ -37,7 +37,7 @@ KiddoPaint.Tools.Toolbox.EraserBlackHole = function () {
     var maxR = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
     var r = Math.max(w, h) * 0.04;
 
-    var intervalID = setInterval(step, 30);
+    intervalID = setInterval(step, 30);
     step();
 
     function step() {
@@ -51,7 +51,7 @@ KiddoPaint.Tools.Toolbox.EraserBlackHole = function () {
       if (r >= maxR) {
         clearInterval(intervalID);
         KiddoPaint.Display.clearAll(); // everything's swallowed -> clean white canvas
-        KiddoPaint.Display.resumeUndo();
+        KiddoPaint.Display.endEffect();
       }
     }
   };

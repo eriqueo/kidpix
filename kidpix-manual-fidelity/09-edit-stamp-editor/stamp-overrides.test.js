@@ -1,16 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// Seed the namespace + a stub Stamps.stamp before the shim installs.
 beforeEach(async () => {
-  window.KiddoPaint = {
-    Stamps: {
-      stamp: vi.fn(function () {
-        const c = document.createElement("canvas");
-        c.dataset.origin = "fallback";
-        return c;
-      }),
-    },
-  };
+  window.KiddoPaint = {};
   try {
     window.localStorage.clear();
   } catch {}
@@ -53,21 +44,11 @@ describe("StampEditor overrides", () => {
     expect(SE.Overrides.get("🚂").pixels[1][1]).toBe("#0f0");
   });
 
-  it("installShim routes overridden keys to the bitmap renderer and falls through otherwise", () => {
+  it("canvasFor draws an edited stamp at its own size and is null for the rest", () => {
     const SE = window.KiddoPaint.StampEditor;
-    const g = SE.createGrid(4, 4);
-    g.currentColor = "#abc";
-    g.paint(0, 0);
-    SE.Overrides.setFromGrid("X", g);
-
-    // Overridden key: shim returns a fresh canvas, NOT the fallback marker.
-    const overridden = window.KiddoPaint.Stamps.stamp("X", false, false, 64, 0, null);
-    expect(overridden).toBeInstanceOf(HTMLCanvasElement);
-    expect(overridden.dataset.origin).toBeUndefined();
-
-    // Un-overridden key: shim falls through to the original (fallback canvas).
-    const fallback = window.KiddoPaint.Stamps.stamp("Y", false, false, 64, 0, null);
-    expect(fallback.dataset.origin).toBe("fallback");
+    SE.Overrides.setFromGrid("X", SE.createGrid(4, 4));
+    expect(SE.Overrides.canvasFor("X").width).toBe(4);
+    expect(SE.Overrides.canvasFor("Y")).toBeNull();
   });
 
   it("gridForKey returns a pre-loaded grid when an override exists", () => {

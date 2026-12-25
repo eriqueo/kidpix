@@ -417,52 +417,84 @@ function init_listeners(canvas) {
   canvas.addEventListener("mousemove", ev_canvas);
   canvas.addEventListener("mouseup", ev_canvas);
 
-  // Set up touch events for mobile, etc
+  // Set up touch events for mobile, etc. One finger draws at a time: the first one
+  // down owns the stroke until it lifts, and other fingers or a resting palm are ignored.
+  var drawing = false;
+  var drawingFinger;
+  function drawingTouch(e) {
+    return drawing
+      ? Array.from(e.changedTouches).find(function (t) {
+          return t.identifier === drawingFinger;
+        })
+      : undefined;
+  }
   canvas.addEventListener(
     "touchstart",
     function (e) {
-      var touch = e.touches[0];
+      e.preventDefault();
+      var stillDown = Array.from(e.touches).some(function (t) {
+        return t.identifier === drawingFinger;
+      });
+      var touch = e.changedTouches[0];
+      if (drawing && stillDown && touch.identifier !== drawingFinger) return;
+      drawing = true;
+      drawingFinger = touch.identifier;
       var mouseEvent = new MouseEvent("mousedown", {
         clientX: touch.clientX,
         clientY: touch.clientY,
       });
       canvas.dispatchEvent(mouseEvent);
-      e.preventDefault();
     },
     false,
   );
   function endTouch(e) {
-    var touch = e.changedTouches[0];
+    e.preventDefault();
+    var touch = drawingTouch(e);
     if (!touch) return;
+    drawing = false;
     var mouseEvent = new MouseEvent("mouseup", {
       clientX: touch.clientX,
       clientY: touch.clientY,
     });
     canvas.dispatchEvent(mouseEvent);
-    e.preventDefault();
   }
   canvas.addEventListener("touchend", endTouch);
   canvas.addEventListener("touchcancel", endTouch);
   canvas.addEventListener(
     "touchmove",
     function (e) {
-      var touch = e.touches[0];
+      e.preventDefault();
+      var touch = drawingTouch(e);
+      if (!touch) return;
       var mouseEvent = new MouseEvent("mousemove", {
         clientX: touch.clientX,
         clientY: touch.clientY,
       });
       canvas.dispatchEvent(mouseEvent);
-      e.preventDefault();
     },
     false,
   );
 
-  canvas.addEventListener("mouseleave", function () {
-    // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
-    KiddoPaint.Current.tool.mouseup(KiddoPaint.Current.ev);
-    KiddoPaint.Display.clearPreview();
-    KiddoPaint.Display.clearAnim();
-    KiddoPaint.Display.clearBnim();
+  // we force a mouse up - this fixes a bug with some effects in which a clearPrev wipes the whole canvas
+  canvas.addEventListener("mouseleave", finish_stroke);
+  // Pressing any button also ends the stroke first, so a tool can't be swapped out
+  // while it still holds the picture (whole-picture mixers lift it off the canvas).
+  document.addEventListener(
+    "mousedown",
+    function (e) {
+      if (stroke && e.target !== canvas) finish_stroke();
+    },
+    true,
+  );
+  // A key released while another window has focus never sends keyup here.
+  window.addEventListener("blur", function () {
+    finish_stroke();
+    KiddoPaint.Current.scaling = 1;
+    KiddoPaint.Current.modified = false;
+    KiddoPaint.Current.modifiedAlt = false;
+    KiddoPaint.Current.modifiedCtrl = false;
+    KiddoPaint.Current.modifiedMeta = false;
+    KiddoPaint.Current.modifiedTilde = false;
   });
   canvas.addEventListener("mousewheel", mouse_wheel);
   canvas.addEventListener(
@@ -689,6 +721,9 @@ function show_sub_toolbar(subtoolbar) {
 }
 
 function highlightSelectedTool(selectedToolId) {
+  // A stamp still loading must not take over the tool being picked now.
+  KiddoPaint.Sprite.selecting = null;
+
   // Clear all tool highlights
   document.getElementById("pencil").style = "";
   var colormeBtn = document.getElementById("colorme");
@@ -1174,8 +1209,28 @@ function init_text_subtoolbar() {
   }
 }
 
+// The press in progress: the tool that received mousedown, and its latest event. That
+// tool gets every event until mouseup, whatever Current.tool becomes in between.
+var stroke = null;
+
+function finish_stroke() {
+  if (stroke) {
+    var ending = stroke;
+    stroke = null;
+    ending.tool.mouseup(ending.ev);
+  }
+  // A running effect draws on these layers; leave them to it.
+  if (KiddoPaint.Display.effect) return;
+  KiddoPaint.Display.clearPreview();
+  KiddoPaint.Display.clearAnim();
+  KiddoPaint.Display.clearBnim();
+}
+
 function ev_canvas(ev) {
   if (!ev || KiddoPaint.Display.restoringDrawing) {
+    return;
+  }
+  if (KiddoPaint.Display.effect && !(stroke && ev.type === "mouseup")) {
     return;
   }
   // pre event
@@ -1212,7 +1267,17 @@ function ev_canvas(ev) {
     ev.type = "mouseup";
   }
 
-  var func = KiddoPaint.Current.tool[ev.type];
+  if (ev.type === "mousedown") {
+    finish_stroke();
+    stroke = { tool: KiddoPaint.Current.tool, ev: ev };
+  }
+  var tool = stroke ? stroke.tool : KiddoPaint.Current.tool;
+  if (ev.type === "mouseup") {
+    stroke = null;
+  } else if (stroke) {
+    stroke.ev = ev;
+  }
+  var func = tool[ev.type];
   if (func) {
     func(ev);
   }
