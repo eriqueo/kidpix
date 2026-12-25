@@ -198,12 +198,12 @@ body.small-kids-mode #small-kids-toggle {
 
 /* Small Kids Mode: simplified toolbar slice.
    Hide power tools when the body class is set. Single declarative rule —
-   toggling the flag off removes every gated effect with zero JS branches. */
+   toggling the flag off removes every gated effect with zero JS branches. Undo stays:
+   the youngest are the likeliest to blow up a picture they wanted. */
 body.small-kids-mode #mainbar #text,
 body.small-kids-mode #mainbar #colorpicker,
 body.small-kids-mode #mainbar #truck,
 body.small-kids-mode #mainbar #save,
-body.small-kids-mode #mainbar #undo,
 body.small-kids-mode #mainbar #redo {
   display: none;
 }
@@ -362,11 +362,11 @@ body.small-kids-mode .small-kids-hidden {
 }
 
 #genericsubmenu button[title="My Hidden Pictures"] {
-  width: 120px;
-  padding: 4px 8px;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.1;
+  width: 72px;
+  padding: 4px;
+  font-size: 24px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* The selected color: biggest, boldest element in the column so it reads clearly as
@@ -1845,9 +1845,6 @@ kbd {
     flex: 0 0 auto;
     width: 48px;
     height: 48px;
-  }
-  #genericsubmenu button[title="My Hidden Pictures"] {
-    width: 112px;
   }
   /* Stamp buttons keep their name label but shrink to strip height. */
   .subtoolbar .stamp-button {

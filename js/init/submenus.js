@@ -83,6 +83,7 @@ window.update_sprites_stamps = function update_sprites_stamps() {
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.text) {
+      if (buttonDetail.name) button.setAttribute("aria-label", buttonDetail.name);
       var t = document.createTextNode(buttonDetail.text);
       button.appendChild(t);
     } else if (buttonDetail.emoji) {
@@ -313,6 +314,7 @@ window.show_generic_submenu = function show_generic_submenu(subtoolbar) {
       img.setAttribute("draggable", "false");
       button.appendChild(img);
     } else if (buttonDetail.text) {
+      if (buttonDetail.name) button.setAttribute("aria-label", buttonDetail.name);
       var t = document.createTextNode(buttonDetail.text);
       button.appendChild(t);
     } else if (buttonDetail.emoji) {

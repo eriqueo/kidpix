@@ -38,7 +38,7 @@ export function mountDrawMeButton(options: MountOptions = {}): HTMLButtonElement
   button.id = BUTTON_ID;
   button.type = "button";
   button.title = "DrawMe — suggest a silly thing to draw";
-  button.textContent = "DrawMe";
+  button.textContent = "💡 DrawMe";
 
   const seedSource = options.seedSource ?? (() => Date.now());
 

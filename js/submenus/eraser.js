@@ -64,7 +64,7 @@ KiddoPaint.Submenu.eraser = [
   },
   {
     name: "My Hidden Pictures",
-    text: "My Hidden Pictures",
+    text: "🖼️➕",
     handler: function () {
       if (
         KiddoPaint.HiddenPictures &&

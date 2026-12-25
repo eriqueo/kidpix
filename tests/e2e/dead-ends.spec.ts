@@ -430,3 +430,10 @@ test("Wacky Cam with no camera offers no photo button and closes with a tap besi
   await page.touchscreen.tap(10, 10);
   await expect(modal).toBeHidden();
 });
+
+test("Kids Mode: a picture lost to Firecracker can be taken back", async ({ page }) => {
+  await initializeKidPix(page);
+  await page.click("#small-kids-toggle");
+  await expect(page.locator("#undo")).toBeVisible();
+  await expect(page.locator("#redo")).toBeHidden();
+});

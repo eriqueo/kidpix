@@ -36,8 +36,7 @@ When Small Kids Mode is on, hide:
 | `#colorpicker` | Eyedropper requires understanding source vs. fill; cognitive load.    |
 | `#truck`       | Road/rail builder is a power tool — many modifier-key behaviors.      |
 | `#save`        | Save flow assumes file-management awareness.                          |
-| `#undo`        | Replaced by the dynamite eraser as the canonical "start over" path.   |
-| `#redo`        | Mirror of undo; same reasoning.                                       |
+| `#redo`        | One button to put things right is enough. `#undo` stays, because one tap of Firecracker loses the picture. |
 
 Tools kept visible (the "core six" plus eraser): pencil, line, rectangle,
 circle, brush, mixer, paint can, eraser, stamp.
